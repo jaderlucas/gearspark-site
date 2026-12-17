@@ -63,6 +63,189 @@ if (quoteForm) {
   });
 }
 
+// Bill Analyzer (fatura.gearspark.com.br)
+const BILL_API_URL = 'https://fatura.gearspark.com.br/api/analyze';
+const billForm = document.getElementById('billForm');
+const billFile = document.getElementById('billFile');
+const billDropzone = document.getElementById('billDropzone');
+const billFileLabel = document.getElementById('billFileLabel');
+const billStatus = document.getElementById('billStatus');
+const billResult = document.getElementById('billResult');
+const billSubmitBtn = document.getElementById('billSubmitBtn');
+
+function fmtBRL(v) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return '—';
+  return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+if (billDropzone && billFile) {
+  billFile.addEventListener('change', () => {
+    if (billFile.files && billFile.files[0]) {
+      billFileLabel.textContent = `Arquivo selecionado: ${billFile.files[0].name}`;
+    }
+  });
+  ['dragenter', 'dragover'].forEach((evt) => {
+    billDropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      billDropzone.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach((evt) => {
+    billDropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      billDropzone.classList.remove('dragover');
+    });
+  });
+  billDropzone.addEventListener('drop', (e) => {
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+      billFile.files = e.dataTransfer.files;
+      billFileLabel.textContent = `Arquivo selecionado: ${e.dataTransfer.files[0].name}`;
+    }
+  });
+}
+
+function renderBillResult(data) {
+  const f = data.fatura || {};
+  const a = data.analise || {};
+  const r = a.resumo_numerico || {};
+  const alertas = a.alertas || [];
+  const hist = (f.historico_13m || []).slice(0, 12).reverse();
+
+  const kpisHtml = `
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total da Fatura</div>
+        <div class="kpi-value">${fmtBRL(r.total_pagar_brl)}</div>
+        <div class="kpi-sub">${escapeHtml(f.mes_referencia || 'Mês atual')}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Consumo / Média</div>
+        <div class="kpi-value">${Math.round(r.consumo_atual_kwh || 0)} kWh</div>
+        <div class="kpi-sub">Média 13m: ${Math.round(r.consumo_medio_13m_kwh || 0)} kWh</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Tarifa Efetiva</div>
+        <div class="kpi-value">${fmtBRL(r.tarifa_efetiva_brl_kwh)}/kWh</div>
+        <div class="kpi-sub">${escapeHtml(f.ligacao || '—')}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Gasto Anual Est.</div>
+        <div class="kpi-value">${fmtBRL(r.gasto_anual_estimado_brl)}</div>
+        <div class="kpi-sub">${r.impostos_percentual ? `Impostos: ${r.impostos_percentual}%` : escapeHtml(f.concessionaria || '')}</div>
+      </div>
+    </div>
+  `;
+
+  const alertasHtml = alertas.length
+    ? `<div class="alerts-stack">${alertas
+        .map(
+          (al) => `
+          <div class="alert-item ${escapeHtml(al.nivel)}">
+            <strong>${escapeHtml(al.titulo)}</strong>
+            <p>${escapeHtml(al.descricao)}</p>
+          </div>`
+        )
+        .join('')}</div>`
+    : '';
+
+  let histHtml = '';
+  if (hist.length >= 3) {
+    const maxKwh = Math.max(...hist.map((h) => Number(h.kwh) || 1), 1);
+    histHtml = `
+      <div class="hist-box">
+        <div class="hist-title">Histórico de Consumo (kWh)</div>
+        <div class="hist-bars">
+          ${hist
+            .map((h) => {
+              const pct = Math.max(8, Math.round(((Number(h.kwh) || 0) / maxKwh) * 82));
+              return `
+                <div class="hist-col">
+                  <span class="hist-val">${Math.round(h.kwh)}</span>
+                  <div class="hist-bar" style="height:${pct}px"></div>
+                  <span class="hist-lbl">${escapeHtml(h.mes)}</span>
+                </div>`;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  const aiHtml = `
+    <div class="ai-box">
+      <div class="ai-box-head">
+        <span>⚡ Parecer Técnico Gearspark</span>
+        <span>${data.meta && data.meta.usou_llm_resumo ? `IA Local (${escapeHtml(data.meta.llm_model)})` : 'Motor de Engenharia'}</span>
+      </div>
+      <p>${escapeHtml(data.parecer_ia || '')}</p>
+    </div>
+  `;
+
+  billResult.innerHTML = `
+    <div class="res-header">
+      <h3>${escapeHtml(f.concessionaria || 'Fatura Analisada')} · ${escapeHtml(f.classe_subgrupo || '')}</h3>
+      <span class="res-meta">Processado em ${data.meta ? data.meta.tempo_segundos : '—'}s · ${data.whatsapp_enviado ? '✅ Enviado no WhatsApp' : 'Análise instantânea'}</span>
+    </div>
+    ${kpisHtml}
+    ${alertasHtml}
+    ${histHtml}
+    ${aiHtml}
+    <div class="res-actions">
+      <a class="btn btn-primary btn-lg" href="${escapeHtml(data.whatsapp_cta_url || 'https://wa.me/5567981163936')}" target="_blank" rel="noopener noreferrer">
+        Falar com Engenheiro sobre este diagnóstico ⚡
+      </a>
+    </div>
+  `;
+  billResult.hidden = false;
+}
+
+if (billForm) {
+  billForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!billFile.files || !billFile.files[0]) {
+      billStatus.className = 'analyzer-status error';
+      billStatus.textContent = 'Selecione o PDF ou foto da sua conta de energia primeiro.';
+      billStatus.hidden = false;
+      return;
+    }
+
+    billResult.hidden = true;
+    billStatus.className = 'analyzer-status';
+    billStatus.textContent = '⚡ Lendo sua fatura e gerando o diagnóstico com nossa IA local... aguarde alguns segundos.';
+    billStatus.hidden = false;
+    billSubmitBtn.disabled = true;
+
+    const fd = new FormData();
+    fd.append('file', billFile.files[0]);
+    fd.append('nome', document.getElementById('billNome').value.trim());
+    fd.append('whatsapp', document.getElementById('billWhats').value.trim());
+    fd.append('enviar_whatsapp', document.getElementById('billSendWa').checked ? 'true' : 'false');
+
+    try {
+      const resp = await fetch(BILL_API_URL, { method: 'POST', body: fd });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || 'Não foi possível analisar este arquivo.');
+      }
+      billStatus.hidden = true;
+      renderBillResult(data);
+    } catch (err) {
+      billStatus.className = 'analyzer-status error';
+      billStatus.textContent = `⚠️ ${err.message || 'Erro de conexão com o analisador.'}`;
+    } finally {
+      billSubmitBtn.disabled = false;
+    }
+  });
+}
+
 // Scroll reveal
 if ('IntersectionObserver' in window) {
   const obs = new IntersectionObserver((entries) => {

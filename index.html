@@ -34,6 +34,7 @@
 
       <nav class="nav" aria-label="Navegação principal">
         <a href="#servicos">Serviços</a>
+        <a href="#analisador">Analisar Conta</a>
         <a href="#plataformas">Plataformas</a>
         <a href="#processo">Como trabalhamos</a>
         <a href="#contato">Contato</a>
@@ -54,6 +55,7 @@
     <div class="mobile-menu" id="mobileMenu" hidden>
       <nav class="mobile-nav" aria-label="Menu mobile">
         <a href="#servicos">Serviços</a>
+        <a href="#analisador">Analisar Conta</a>
         <a href="#plataformas">Plataformas</a>
         <a href="#processo">Como trabalhamos</a>
         <a href="#contato">Contato</a>
@@ -225,8 +227,57 @@
       </div>
     </section>
 
+    <!-- BILL ANALYZER -->
+    <section class="section" id="analisador">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow" style="margin-bottom:14px;">🤖 Diagnóstico Gratuito com Engenharia + IA</div>
+          <h2>Analisador Automático de Conta de Energia</h2>
+          <p>Envie o PDF da 2ª via ou uma foto da sua fatura (Energisa ou qualquer distribuidora) e receba em segundos um diagnóstico de consumo, potencial solar, créditos GD e possíveis erros de cobrança.</p>
+        </div>
+
+        <div class="analyzer-shell reveal">
+          <form id="billForm" class="analyzer-form">
+            <label class="dropzone" id="billDropzone" for="billFile">
+              <input id="billFile" name="file" type="file" accept=".pdf,image/jpeg,image/png,image/webp" hidden />
+              <div class="dropzone-icon">📄</div>
+              <strong id="billFileLabel">Clique ou arraste sua conta de energia aqui</strong>
+              <span>Aceita PDF (2ª via) ou foto nítida (JPG/PNG) · Até 15 MB</span>
+            </label>
+
+            <div class="analyzer-fields">
+              <div class="form-group">
+                <label for="billNome">Seu nome (opcional)</label>
+                <input id="billNome" type="text" placeholder="Ex.: Maria Souza" />
+              </div>
+              <div class="form-group">
+                <label for="billWhats">WhatsApp (opcional — para receber o resumo)</label>
+                <input id="billWhats" type="tel" placeholder="(67) 99999-9999" />
+              </div>
+            </div>
+
+            <label class="check-row">
+              <input id="billSendWa" type="checkbox" />
+              <span>Enviar também o diagnóstico completo no meu WhatsApp</span>
+            </label>
+
+            <button type="submit" id="billSubmitBtn" class="btn btn-primary btn-lg" style="width:100%;">
+              Analisar minha conta gratuitamente ⚡
+            </button>
+            <p class="analyzer-note">
+              🔒 Seus dados são processados com privacidade em servidor próprio (IA local) e usados apenas para gerar seu diagnóstico.
+              Prefere pelo celular? Envie o PDF direto no nosso <a href="https://wa.me/5567981163936?text=Ol%C3%A1!%20Quero%20enviar%20minha%20conta%20de%20energia%20para%20an%C3%A1lise." target="_blank" rel="noopener noreferrer">WhatsApp</a>.
+            </p>
+          </form>
+
+          <div id="billStatus" class="analyzer-status" hidden></div>
+          <div id="billResult" class="analyzer-result" hidden></div>
+        </div>
+      </div>
+    </section>
+
     <!-- ECOSYSTEM -->
-    <section class="section" id="plataformas">
+    <section class="section section-alt" id="plataformas">
       <div class="container">
         <div class="section-head reveal">
           <h2>Ecossistema Digital Gearspark</h2>
