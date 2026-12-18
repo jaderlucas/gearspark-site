@@ -66,6 +66,8 @@ if (quoteForm) {
 // Bill Analyzer (fatura.gearspark.com.br)
 const BILL_API_URL = 'https://fatura.gearspark.com.br/api/analyze';
 const BILL_SUMMARY_URL = 'https://fatura.gearspark.com.br/api/summary';
+const BILL_PDF_URL = 'https://fatura.gearspark.com.br/api/report-pdf';
+let lastBillPayload = null;
 const billForm = document.getElementById('billForm');
 const billFile = document.getElementById('billFile');
 const billDropzone = document.getElementById('billDropzone');
@@ -114,11 +116,20 @@ if (billDropzone && billFile) {
 }
 
 function renderBillResult(data) {
+  lastBillPayload = {
+    fatura: data.fatura || {},
+    analise: data.analise || {},
+    parecer_ia: data.parecer_ia || '',
+  };
   const f = data.fatura || {};
   const a = data.analise || {};
   const r = a.resumo_numerico || {};
   const alertas = a.alertas || [];
   const hist = (f.historico_13m || []).slice(0, 12).reverse();
+  const solar = a.solar_estimativa;
+  const tb = a.tarifa_branca;
+  const gd = a.gd_diagnostico;
+  const ga = a.grupo_a_diagnostico;
 
   const kpisHtml = `
     <div class="kpi-grid">
@@ -156,6 +167,110 @@ function renderBillResult(data) {
         )
         .join('')}</div>`
     : '';
+
+  // Módulo 1: Solar 5 Anos + Financiamento + Tarifa Branca
+  let solarHtml = '';
+  if (solar) {
+    const rows5 = (solar.projecao_5_anos || [])
+      .map(
+        (p) => `
+        <tr>
+          <td>Ano ${p.ano}</td>
+          <td>${fmtBRL(p.sem_solar_brl)}</td>
+          <td>${fmtBRL(p.com_solar_brl)}</td>
+          <td class="td-green">${fmtBRL(p.economia_ano_brl)}</td>
+        </tr>`
+      )
+      .join('');
+
+    solarHtml = `
+      <div class="module-box">
+        <div class="module-head">
+          <span>☀️ Simulação Fotovoltaica — Projeção 5 Anos</span>
+          <span class="pill-green">Payback ~${solar.payback_anos} anos</span>
+        </div>
+        <div class="mini-kpis">
+          <div><small>Sistema estimado</small><strong>${solar.potencia_estimada_kwp.toFixed(2)} kWp</strong><span>~${solar.modulos_estimados_585w} módulos 585W</span></div>
+          <div><small>Economia em 5 anos</small><strong class="txt-green">${fmtBRL(solar.economia_5_anos_brl)}</strong><span>${fmtBRL(solar.economia_mensal_brl)}/mês</span></div>
+          <div><small>Parcela est. (60x)</small><strong>${fmtBRL(solar.parcela_financiamento_60x_brl)}</strong><span>+ residual ${fmtBRL(solar.conta_com_solar_brl)}</span></div>
+          <div><small>Economia líq. 25 anos</small><strong class="txt-green">${fmtBRL(solar.economia_liquida_25_anos_brl)}</strong><span>Inv.: ${fmtBRL(solar.investimento_min_brl)}–${fmtBRL(solar.investimento_max_brl)}</span></div>
+        </div>
+        <div class="table-wrap">
+          <table class="proj-table">
+            <thead>
+              <tr><th>Período</th><th>Sem Solar (8%/ano)</th><th>Com Solar</th><th>Economia</th></tr>
+            </thead>
+            <tbody>
+              ${rows5}
+              <tr class="tr-total">
+                <td>Total 5 Anos</td>
+                <td>${fmtBRL(solar.gasto_5_anos_sem_solar_brl)}</td>
+                <td>${fmtBRL(solar.gasto_5_anos_com_solar_brl)}</td>
+                <td class="td-green">${fmtBRL(solar.economia_5_anos_brl)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        ${
+          tb
+            ? `<div class="sub-callout"><strong>💡 Alternativa sem obra (Tarifa Branca):</strong> economia estimada de <b>${fmtBRL(tb.economia_mensal_min_brl)} a ${fmtBRL(tb.economia_mensal_max_brl)}/mês</b> se ${escapeHtml(tb.viavel_se.toLowerCase())}. <small>${escapeHtml(tb.alerta)}</small></div>`
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  // Módulo 2: Auditoria GD + Minuta de Contestação
+  let gdHtml = '';
+  if (gd) {
+    gdHtml = `
+      <div class="module-box">
+        <div class="module-head">
+          <span>⚡ Auditoria de Geração Distribuída (${escapeHtml(gd.modalidade)})</span>
+          <span class="${gd.erro_compensacao_detectado ? 'pill-red' : 'pill-green'}">${gd.erro_compensacao_detectado ? 'Erro de compensação' : 'Regular'}</span>
+        </div>
+        <div class="mini-kpis">
+          <div><small>Injetado no ciclo</small><strong>${Math.round(gd.energia_injetada_kwh)} kWh</strong><span>Medido na fatura</span></div>
+          <div><small>Estoque acumulado</small><strong>${Math.round(gd.saldo_acumulado_kwh).toLocaleString('pt-BR')} kWh</strong><span>~${gd.meses_autonomia_creditos} meses de consumo</span></div>
+          <div><small>Valor dos créditos</small><strong class="txt-green">${fmtBRL(gd.valor_estoque_creditos_brl)}</strong><span>Em energia acumulada</span></div>
+          <div><small>Valor retido no mês</small><strong class="${gd.erro_compensacao_detectado ? 'txt-red' : ''}">${fmtBRL(gd.economia_retida_estimada_brl)}</strong><span>${gd.erro_compensacao_detectado ? 'Passível de contestação' : 'Sem retenção'}</span></div>
+        </div>
+        ${
+          gd.minuta_contestacao
+            ? `
+          <div class="minuta-box">
+            <div class="minuta-head">
+              <strong>📝 Minuta Técnica Pronta para Contestação (${escapeHtml(f.concessionaria || 'Concessionária')})</strong>
+              <button type="button" class="btn btn-ghost btn-sm" id="copyMinutaBtn">Copiar minuta 📋</button>
+            </div>
+            <pre id="minutaText">${escapeHtml(gd.minuta_contestacao)}</pre>
+          </div>`
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  // Módulo 3: Grupo A / B2B
+  let gaHtml = '';
+  if (ga) {
+    const ml = ga.mercado_livre || {};
+    const cap = ga.banco_capacitores;
+    gaHtml = `
+      <div class="module-box">
+        <div class="module-head">
+          <span>🏭 Diagnóstico B2B — Grupo A (Alta/Média Tensão)</span>
+          <span class="pill-green">Elegível Mercado Livre</span>
+        </div>
+        <div class="mini-kpis">
+          <div><small>Mercado Livre (mês)</small><strong class="txt-green">${fmtBRL(ml.economia_mensal_min_brl)} – ${fmtBRL(ml.economia_mensal_max_brl)}</strong><span>18% a 30% sem obra</span></div>
+          <div><small>Economia anual est.</small><strong class="txt-green">até ${fmtBRL(ml.economia_anual_max_brl)}</strong><span>Portaria MME 50/2022</span></div>
+          ${cap ? `<div><small>Multa de reativo</small><strong class="txt-red">${fmtBRL(cap.multa_mensal_brl)}/mês</strong><span>Payback capacitor ~${Math.round(cap.payback_meses)}m</span></div>` : ''}
+          ${ga.ultrapassagem_demanda_brl ? `<div><small>Ultrapassagem demanda</small><strong class="txt-red">${fmtBRL(ga.ultrapassagem_demanda_brl)}</strong><span>Ajustar contrato kW</span></div>` : ''}
+        </div>
+      </div>
+    `;
+  }
 
   let histHtml = '';
   if (hist.length >= 3) {
@@ -197,15 +312,63 @@ function renderBillResult(data) {
     </div>
     ${kpisHtml}
     ${alertasHtml}
+    ${gdHtml}
+    ${solarHtml}
+    ${gaHtml}
     ${histHtml}
     ${aiHtml}
     <div class="res-actions">
-      <a class="btn btn-primary btn-lg" href="${escapeHtml(data.whatsapp_cta_url || 'https://wa.me/5567981163936')}" target="_blank" rel="noopener noreferrer">
-        Falar com Engenheiro sobre este diagnóstico ⚡
+      <button type="button" class="btn btn-primary btn-lg" id="downloadPdfBtn">
+        Baixar Relatório Completo em PDF 📄
+      </button>
+      <a class="btn btn-ghost btn-lg" href="${escapeHtml(data.whatsapp_cta_url || 'https://wa.me/5567981163936')}" target="_blank" rel="noopener noreferrer">
+        Falar com Engenheiro no WhatsApp ⚡
       </a>
     </div>
   `;
   billResult.hidden = false;
+
+  const copyBtn = document.getElementById('copyMinutaBtn');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', () => {
+      const txt = document.getElementById('minutaText')?.textContent || '';
+      navigator.clipboard.writeText(txt).then(() => {
+        copyBtn.textContent = 'Copiado! ✅';
+        setTimeout(() => { copyBtn.textContent = 'Copiar minuta 📋'; }, 2500);
+      });
+    });
+  }
+
+  const pdfBtn = document.getElementById('downloadPdfBtn');
+  if (pdfBtn) {
+    pdfBtn.addEventListener('click', async () => {
+      if (!lastBillPayload) return;
+      pdfBtn.disabled = true;
+      pdfBtn.textContent = 'Gerando PDF...';
+      try {
+        const resp = await fetch(BILL_PDF_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(lastBillPayload),
+        });
+        if (!resp.ok) throw new Error('Falha ao gerar PDF');
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Relatorio_Gearspark_${(lastBillPayload.fatura.uc || 'fatura').replace(/[^0-9A-Za-z]/g, '')}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        alert('Não foi possível gerar o PDF agora. Tente novamente.');
+      } finally {
+        pdfBtn.disabled = false;
+        pdfBtn.textContent = 'Baixar Relatório Completo em PDF 📄';
+      }
+    });
+  }
 }
 
 if (billForm) {
@@ -253,6 +416,7 @@ if (billForm) {
           const badgeEl = document.getElementById('billAiBadge');
           if (s && s.parecer_ia && textEl) {
             textEl.textContent = s.parecer_ia;
+            if (lastBillPayload) lastBillPayload.parecer_ia = s.parecer_ia;
             if (badgeEl) badgeEl.textContent = s.usou_llm_resumo ? `IA Local (${s.llm_model})` : 'Motor de Engenharia';
           } else if (badgeEl) {
             badgeEl.textContent = 'Motor de Engenharia';
