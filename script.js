@@ -65,6 +65,7 @@ if (quoteForm) {
 
 // Bill Analyzer (fatura.gearspark.com.br)
 const BILL_API_URL = 'https://fatura.gearspark.com.br/api/analyze';
+const BILL_SUMMARY_URL = 'https://fatura.gearspark.com.br/api/summary';
 const billForm = document.getElementById('billForm');
 const billFile = document.getElementById('billFile');
 const billDropzone = document.getElementById('billDropzone');
@@ -183,9 +184,9 @@ function renderBillResult(data) {
     <div class="ai-box">
       <div class="ai-box-head">
         <span>⚡ Parecer Técnico Gearspark</span>
-        <span>${data.meta && data.meta.usou_llm_resumo ? `IA Local (${escapeHtml(data.meta.llm_model)})` : 'Motor de Engenharia'}</span>
+        <span id="billAiBadge">${data.meta && data.meta.usou_llm_resumo ? `IA Local (${escapeHtml(data.meta.llm_model)})` : 'Refinando com IA local...'}</span>
       </div>
-      <p>${escapeHtml(data.parecer_ia || '')}</p>
+      <p id="billAiText">${escapeHtml(data.parecer_ia || '')}</p>
     </div>
   `;
 
@@ -219,7 +220,7 @@ if (billForm) {
 
     billResult.hidden = true;
     billStatus.className = 'analyzer-status';
-    billStatus.textContent = '⚡ Lendo sua fatura e gerando o diagnóstico com nossa IA local... aguarde alguns segundos.';
+    billStatus.innerHTML = '<span class="spinner" aria-hidden="true"></span> Lendo sua fatura e calculando os indicadores...';
     billStatus.hidden = false;
     billSubmitBtn.disabled = true;
 
@@ -228,6 +229,7 @@ if (billForm) {
     fd.append('nome', document.getElementById('billNome').value.trim());
     fd.append('whatsapp', document.getElementById('billWhats').value.trim());
     fd.append('enviar_whatsapp', document.getElementById('billSendWa').checked ? 'true' : 'false');
+    fd.append('skip_llm', 'true');
 
     try {
       const resp = await fetch(BILL_API_URL, { method: 'POST', body: fd });
@@ -237,6 +239,29 @@ if (billForm) {
       }
       billStatus.hidden = true;
       renderBillResult(data);
+      billResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+      // Busca o parecer enriquecido na IA local do profbot sem travar a tela
+      fetch(BILL_SUMMARY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fatura: data.fatura, analise: data.analise }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((s) => {
+          const textEl = document.getElementById('billAiText');
+          const badgeEl = document.getElementById('billAiBadge');
+          if (s && s.parecer_ia && textEl) {
+            textEl.textContent = s.parecer_ia;
+            if (badgeEl) badgeEl.textContent = s.usou_llm_resumo ? `IA Local (${s.llm_model})` : 'Motor de Engenharia';
+          } else if (badgeEl) {
+            badgeEl.textContent = 'Motor de Engenharia';
+          }
+        })
+        .catch(() => {
+          const badgeEl = document.getElementById('billAiBadge');
+          if (badgeEl) badgeEl.textContent = 'Motor de Engenharia';
+        });
     } catch (err) {
       billStatus.className = 'analyzer-status error';
       billStatus.textContent = `⚠️ ${err.message || 'Erro de conexão com o analisador.'}`;
