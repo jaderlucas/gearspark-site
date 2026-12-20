@@ -435,6 +435,101 @@ if (billForm) {
   });
 }
 
+// Quick Scope Simulator
+const SCOPE_DATA = {
+  cbm: {
+    title: 'Conformidade Elétrica — CBM / NEV',
+    normas: 'NBR 5410 + Norma Técnica CBM-MS',
+    prazo: '2 a 4 dias úteis após vistoria',
+    entregavel: 'Atestado técnico assinado + ART via sistema NEV',
+    checklist: 'Quadros, disjuntores, DR, DPS e aterramento',
+  },
+  spda: {
+    title: 'Laudo ou Projeto SPDA + Aterramento',
+    normas: 'ABNT NBR 5419 (Partes 1 a 4)',
+    prazo: '3 a 5 dias úteis após medição em campo',
+    entregavel: 'Laudo com medição ôhmica + análise de risco + ART',
+    checklist: 'Captores, descidas, BEP, equipotencialização e malha',
+  },
+  projeto: {
+    title: 'Projeto Elétrico 3D / Multiresidencial',
+    normas: 'ABNT NBR 5410 + Padrão Concessionária',
+    prazo: '5 a 12 dias úteis conforme metragem',
+    entregavel: 'Pranchas, unifilar, memorial, lista de materiais, modelo 3D e ART',
+    checklist: 'Planta arquitetônica e previsão de cargas especiais (EV/solar)',
+  },
+  solar: {
+    title: 'Projeto Fotovoltaico & Homologação',
+    normas: 'NBR 16690, Lei 14.300 e PRODIST Módulo 3',
+    prazo: '3 a 6 dias úteis para protocolo na distribuidora',
+    entregavel: 'Projeto completo, parecer de acesso e ART',
+    checklist: 'Última fatura de energia + dados do telhado/inversor',
+  },
+  laudo: {
+    title: 'Laudo Técnico Elétrico / Vistoria',
+    normas: 'NBR 5410 / NR-10 / NBR 14039',
+    prazo: '2 a 5 dias úteis após inspeção',
+    entregavel: 'Relatório fotográfico, parecer técnico e ART (CREA-MS 61711)',
+    checklist: 'Acesso aos quadros de distribuição e medidor',
+  },
+  nr10: {
+    title: 'Treinamento NR-10 Básico / SEP (EAD)',
+    normas: 'NR-10 e Anexo II da NR-1 (MTE)',
+    prazo: 'Liberação imediata no portal nr10.gearspark.com.br',
+    entregavel: 'Turma isolada por empresa, avaliações e certificado com ART',
+    checklist: 'Lista de colaboradores (nome, CPF e e-mail)',
+  },
+};
+
+const scopeService = document.getElementById('scopeService');
+const scopeType = document.getElementById('scopeType');
+const scopeSize = document.getElementById('scopeSize');
+const scopeGoal = document.getElementById('scopeGoal');
+const scopeSizeLabel = document.getElementById('scopeSizeLabel');
+const scopeTitle = document.getElementById('scopeTitle');
+const scopeDetails = document.getElementById('scopeDetails');
+const scopeWaBtn = document.getElementById('scopeWaBtn');
+
+function updateScopeSimulator() {
+  if (!scopeService || !scopeTitle || !scopeDetails || !scopeWaBtn) return;
+  const key = scopeService.value;
+  const info = SCOPE_DATA[key] || SCOPE_DATA.cbm;
+
+  if (key === 'nr10' && scopeSizeLabel && scopeSize.options[0].value.includes('m²')) {
+    scopeSizeLabel.textContent = 'Tamanho da turma';
+    scopeSize.innerHTML = [
+      '1 a 5 colaboradores',
+      '6 a 15 colaboradores',
+      '16 a 40 colaboradores',
+      'Acima de 40 colaboradores',
+    ].map((v) => `<option value="${v}">${v}</option>`).join('');
+  } else if (key !== 'nr10' && scopeSizeLabel && !scopeSize.options[0].value.includes('m²')) {
+    scopeSizeLabel.textContent = 'Área construída aproximada';
+    scopeSize.innerHTML = [
+      'Até 200 m²',
+      '200 a 750 m²',
+      '750 a 2.500 m²',
+      'Acima de 2.500 m²',
+    ].map((v) => `<option value="${v}">${v}</option>`).join('');
+  }
+
+  scopeTitle.textContent = info.title;
+  scopeDetails.innerHTML = `
+    <li><strong>Normas:</strong> ${info.normas}</li>
+    <li><strong>Prazo típico:</strong> ${info.prazo}</li>
+    <li><strong>Entregável:</strong> ${info.entregavel}</li>
+    <li><strong>O que precisamos:</strong> ${info.checklist}</li>
+  `;
+
+  const msg = `Olá Gearspark Engenharia (CREA-MS 61711)! Simulei no site:\n• Serviço: *${info.title}*\n• Imóvel/Empresa: ${scopeType.value}\n• Porte: ${scopeSize.value}\n• Objetivo: ${scopeGoal.value}\nGostaria de uma proposta técnica.`;
+  scopeWaBtn.href = `https://wa.me/5567981163936?text=${encodeURIComponent(msg)}`;
+}
+
+[scopeService, scopeType, scopeSize, scopeGoal].forEach((el) => {
+  if (el) el.addEventListener('change', updateScopeSimulator);
+});
+updateScopeSimulator();
+
 // Scroll reveal
 if ('IntersectionObserver' in window) {
   const obs = new IntersectionObserver((entries) => {

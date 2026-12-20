@@ -487,6 +487,90 @@ a.contact-row:hover { border-color: var(--accent); }
 }
 .btn-sm { padding: 6px 12px; font-size: 0.78rem; }
 
+/* Portfolio & Clients */
+.clients-panel {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 18px; padding: 22px 24px; margin-bottom: 26px;
+}
+.clients-label {
+  font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--accent); margin-bottom: 14px; text-align: center;
+}
+.clients-grid {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+}
+.client-pill {
+  padding: 8px 14px; border-radius: 999px;
+  background: var(--bg-elev); border: 1px solid var(--border);
+  font-size: 0.84rem; font-weight: 600; color: var(--text);
+}
+
+.portfolio-grid {
+  display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 24px; align-items: stretch;
+}
+.portfolio-3d {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 20px; padding: 22px; display: flex; flex-direction: column;
+}
+.portfolio-3d-head {
+  display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+  gap: 10px; margin-bottom: 14px;
+}
+.portfolio-3d-head h3 { margin: 2px 0 0; font-size: 1.15rem; }
+.p3d-frame-wrap {
+  position: relative; width: 100%; height: 340px; border-radius: 14px;
+  overflow: hidden; border: 1px solid var(--border); background: #050912;
+}
+.p3d-frame-wrap iframe { width: 100%; height: 100%; border: 0; display: block; }
+.p3d-caption { margin: 12px 0 0; font-size: 0.82rem; color: var(--text-muted); }
+
+.portfolio-highlights { display: flex; flex-direction: column; gap: 14px; }
+.highlight-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 16px; padding: 20px; flex: 1;
+}
+.highlight-card h4 { margin: 2px 0 6px; font-family: 'Space Grotesk', sans-serif; font-size: 1.02rem; }
+.highlight-card p { margin: 0; font-size: 0.86rem; color: var(--text-muted); }
+
+/* Quick Scope Simulator */
+.scope-shell {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 22px; padding: 28px; box-shadow: var(--shadow);
+}
+.scope-grid {
+  display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 26px; align-items: center;
+}
+.scope-preview {
+  background: var(--bg-elev); border: 1px solid rgba(245, 183, 49, 0.35);
+  border-radius: 18px; padding: 24px;
+}
+.scope-badge {
+  display: inline-block; font-size: 0.72rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  padding: 4px 10px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); margin-bottom: 10px;
+}
+.scope-preview h3 { margin: 0 0 12px; font-size: 1.15rem; }
+.scope-list {
+  margin: 0 0 18px; padding-left: 18px; font-size: 0.88rem; color: var(--text-muted);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.scope-list strong { color: var(--text); }
+
+/* FAQ */
+.faq-list { max-width: 860px; margin-inline: auto; display: flex; flex-direction: column; gap: 12px; }
+.faq-item {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 16px 20px;
+}
+.faq-item summary {
+  cursor: pointer; font-weight: 600; font-size: 0.96rem; list-style: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.faq-item summary::after { content: '+'; color: var(--accent); font-size: 1.2rem; font-weight: 700; }
+.faq-item[open] summary::after { content: '−'; }
+.faq-item p { margin: 12px 0 0; font-size: 0.9rem; color: var(--text-muted); }
+
 /* Reveal */
 .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.5s ease, transform 0.5s ease; }
 .reveal.is-visible { opacity: 1; transform: none; }
@@ -494,9 +578,10 @@ a.contact-row:hover { border-color: var(--accent); }
 @media (max-width: 960px) {
   .nav, .header-cta .btn { display: none; }
   .menu-toggle { display: flex; }
-  .hero-grid, .services-grid, .eco-grid, .steps-grid, .contact-grid { grid-template-columns: 1fr; }
+  .hero-grid, .services-grid, .eco-grid, .steps-grid, .contact-grid, .portfolio-grid, .scope-grid { grid-template-columns: 1fr; }
   .analyzer-fields, .kpi-grid, .mini-kpis { grid-template-columns: 1fr 1fr; }
-  .analyzer-shell { padding: 20px; }
+  .analyzer-shell, .scope-shell { padding: 20px; }
+  .p3d-frame-wrap { height: 280px; }
   .hero { padding: 56px 0 52px; }
   .section { padding: 56px 0; }
 }
