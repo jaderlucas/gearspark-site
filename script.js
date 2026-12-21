@@ -530,6 +530,100 @@ function updateScopeSimulator() {
 });
 updateScopeSimulator();
 
+// NR-10 Online Checkout (fatura.gearspark.com.br/api/nr10)
+const NR10_API_BASE = 'https://fatura.gearspark.com.br/api/nr10';
+const nr10Form = document.getElementById('nr10CheckoutForm');
+const nr10Course = document.getElementById('nr10Course');
+const nr10Status = document.getElementById('nr10Status');
+const nr10PixBox = document.getElementById('nr10PixBox');
+const nr10SubmitBtn = document.getElementById('nr10SubmitBtn');
+
+document.querySelectorAll('.select-course-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (nr10Course) {
+      nr10Course.value = btn.dataset.course;
+      nr10Form?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+});
+
+let nr10PollTimer = null;
+function startNr10Polling(orderId) {
+  if (nr10PollTimer) clearInterval(nr10PollTimer);
+  nr10PollTimer = setInterval(async () => {
+    try {
+      const r = await fetch(`${NR10_API_BASE}/order/${encodeURIComponent(orderId)}`);
+      if (!r.ok) return;
+      const st = await r.json();
+      if (st.status === 'provisioned' && nr10PixBox) {
+        clearInterval(nr10PollTimer);
+        nr10PixBox.innerHTML = `
+          <h3 style="color:#22c55e;margin-top:0;">✅ Matrícula Liberada com Sucesso!</h3>
+          <p>Seu acesso ao <strong>${escapeHtml(st.course_name)}</strong> já está ativo no Portal EAD e foi enviado no seu WhatsApp.</p>
+          <p><strong>Usuário (CPF):</strong> ${escapeHtml(st.username || '')}</p>
+          <a class="btn btn-primary btn-lg" href="${escapeHtml(st.moodle_url || 'https://nr10.gearspark.com.br')}" target="_blank" rel="noopener noreferrer">Acessar Portal NR-10 Agora ↗</a>
+        `;
+      }
+    } catch (_) {}
+  }, 4000);
+}
+
+if (nr10Form) {
+  nr10Form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    nr10PixBox.hidden = true;
+    nr10Status.className = 'analyzer-status';
+    nr10Status.innerHTML = '<span class="spinner" aria-hidden="true"></span> Gerando cobrança PIX para sua matrícula...';
+    nr10Status.hidden = false;
+    nr10SubmitBtn.disabled = true;
+
+    try {
+      const resp = await fetch(`${NR10_API_BASE}/order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          course_code: nr10Course.value,
+          empresa: document.getElementById('nr10Empresa').value.trim(),
+          nome: document.getElementById('nr10Nome').value.trim(),
+          cpf: document.getElementById('nr10Cpf').value.trim(),
+          email: document.getElementById('nr10Email').value.trim(),
+          whatsapp: document.getElementById('nr10Whats').value.trim(),
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || 'Erro ao gerar pedido.');
+
+      nr10Status.hidden = true;
+      nr10PixBox.innerHTML = `
+        <h3 style="margin-top:0;">Pague com PIX — ${fmtBRL(data.amount)}</h3>
+        <p style="color:var(--text-muted);margin:0;">Pedido <strong>${escapeHtml(data.order_id)}</strong> · ${escapeHtml(data.course_name)}</p>
+        <img src="data:image/png;base64,${data.qr_code_base64}" alt="QR Code PIX NR-10" />
+        <div class="pix-code" id="nr10PixCode">${escapeHtml(data.qr_code)}</div>
+        <button type="button" class="btn btn-primary" id="copyNr10PixBtn">Copiar Código PIX 📋</button>
+        <p style="font-size:0.84rem;color:var(--text-muted);margin-top:14px;">
+          <span class="spinner" aria-hidden="true" style="width:13px;height:13px;vertical-align:middle;margin-right:6px;"></span>
+          Aguardando confirmação do pagamento... Assim que compensar, seu acesso é liberado automaticamente aqui e no WhatsApp.
+        </p>
+      `;
+      nr10PixBox.hidden = false;
+
+      document.getElementById('copyNr10PixBtn')?.addEventListener('click', (ev) => {
+        navigator.clipboard.writeText(data.qr_code).then(() => {
+          ev.target.textContent = 'Código PIX Copiado! ✅';
+          setTimeout(() => { ev.target.textContent = 'Copiar Código PIX 📋'; }, 2500);
+        });
+      });
+
+      startNr10Polling(data.order_id);
+    } catch (err) {
+      nr10Status.className = 'analyzer-status error';
+      nr10Status.textContent = `⚠️ ${err.message || 'Erro ao processar pedido.'}`;
+    } finally {
+      nr10SubmitBtn.disabled = false;
+    }
+  });
+}
+
 // Scroll reveal
 if ('IntersectionObserver' in window) {
   const obs = new IntersectionObserver((entries) => {
