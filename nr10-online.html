@@ -96,17 +96,23 @@
         </div>
 
         <div class="checkout-shell">
-          <h2 style="margin-top:0;">Matrícula Imediata via PIX</h2>
-          <p style="color:var(--text-muted);margin-bottom:20px;">Preencha os dados do aluno. Assim que o PIX for confirmado, o sistema cria o acesso no <strong>nr10.gearspark.com.br</strong> (com turma isolada se informar a empresa) e envia login e senha no WhatsApp.</p>
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+            <h2 style="margin:0;">Matrícula Imediata via PIX</h2>
+            <div class="tabs" style="margin:0;">
+              <button type="button" class="tab-btn active" id="modeSingleBtn">Individual (1 aluno)</button>
+              <button type="button" class="tab-btn" id="modeBatchBtn">Empresa / RH (Vários alunos)</button>
+            </div>
+          </div>
+          <p style="color:var(--text-muted);margin-bottom:20px;">Preencha os dados abaixo. Assim que o PIX for confirmado, o sistema cria os acessos no <strong>nr10.gearspark.com.br</strong> (com turma isolada se informar a empresa) e envia login e senha no WhatsApp de cada aluno.</p>
 
           <form id="nr10CheckoutForm">
             <div class="analyzer-fields">
               <div class="form-group">
                 <label for="nr10Course">Curso</label>
                 <select id="nr10Course">
-                  <option value="nr10-basico">NR-10 Básico (40h) — R$ 197,00</option>
-                  <option value="nr10-reciclagem">NR-10 Reciclagem Bienal (16h) — R$ 127,00</option>
-                  <option value="nr10-sep">NR-10 Complementar SEP (40h) — R$ 247,00</option>
+                  <option value="nr10-basico">NR-10 Básico (40h) — R$ 197,00/aluno</option>
+                  <option value="nr10-reciclagem">NR-10 Reciclagem Bienal (16h) — R$ 127,00/aluno</option>
+                  <option value="nr10-sep">NR-10 Complementar SEP (40h) — R$ 247,00/aluno</option>
                 </select>
               </div>
               <div class="form-group">
@@ -114,22 +120,29 @@
                 <input id="nr10Empresa" type="text" placeholder="Ex.: Construtora XYZ" />
               </div>
               <div class="form-group">
-                <label for="nr10Nome">Nome completo do aluno</label>
+                <label for="nr10Nome" id="nr10NomeLabel">Nome completo do aluno</label>
                 <input id="nr10Nome" type="text" placeholder="Nome para sair no certificado" required />
               </div>
-              <div class="form-group">
+              <div class="form-group" id="nr10CpfGroup">
                 <label for="nr10Cpf">CPF (será o login no portal)</label>
                 <input id="nr10Cpf" type="text" placeholder="000.000.000-00" required />
               </div>
               <div class="form-group">
-                <label for="nr10Email">E-mail</label>
+                <label for="nr10Email" id="nr10EmailLabel">E-mail</label>
                 <input id="nr10Email" type="email" placeholder="aluno@empresa.com.br" required />
               </div>
               <div class="form-group">
-                <label for="nr10Whats">WhatsApp (para receber login e senha)</label>
+                <label for="nr10Whats" id="nr10WhatsLabel">WhatsApp (para receber login e senha)</label>
                 <input id="nr10Whats" type="tel" placeholder="(67) 99999-9999" required />
               </div>
             </div>
+
+            <div id="nr10BatchWrap" class="form-group" hidden>
+              <label for="nr10BatchList">Lista de colaboradores (1 por linha: <code>Nome; CPF; E-mail; WhatsApp</code>)</label>
+              <textarea id="nr10BatchList" rows="5" placeholder="João Silva; 111.222.333-44; joao@empresa.com; 67999991111&#10;Maria Souza; 222.333.444-55; maria@empresa.com; 67999992222"></textarea>
+              <small id="nr10BatchSummary" style="color:var(--accent);font-weight:600;display:block;margin-top:6px;">Cole os dados acima para calcular o total automático.</small>
+            </div>
+
             <button type="submit" id="nr10SubmitBtn" class="btn btn-primary btn-lg" style="width:100%;">
               Gerar PIX e Liberar Matrícula ⚡
             </button>
@@ -145,7 +158,7 @@
   <footer class="footer">
     <div class="container footer-inner">
       <div class="footer-brand"><img src="assets/logo.svg" alt="Gearspark" width="26" height="26" /><span>© <span id="year"></span> Gearspark Engenharia — CREA-MS 61711.</span></div>
-      <div class="footer-links"><a href="/">Início</a><a href="/laudo-spda">Laudo SPDA</a><a href="/conformidade-cbm">Conformidade CBM</a><a href="/projeto-fotovoltaico">Fotovoltaico</a></div>
+      <div class="footer-links"><a href="/">Início</a><a href="/validar-certificado">Validar Certificado</a><a href="/laudo-spda">Laudo SPDA</a><a href="/conformidade-cbm">Conformidade CBM</a><a href="/projeto-fotovoltaico">Fotovoltaico</a></div>
     </div>
   </footer>
   <script src="script.js" defer></script>

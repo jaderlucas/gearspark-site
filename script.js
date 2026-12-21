@@ -537,6 +537,73 @@ const nr10Course = document.getElementById('nr10Course');
 const nr10Status = document.getElementById('nr10Status');
 const nr10PixBox = document.getElementById('nr10PixBox');
 const nr10SubmitBtn = document.getElementById('nr10SubmitBtn');
+const modeSingleBtn = document.getElementById('modeSingleBtn');
+const modeBatchBtn = document.getElementById('modeBatchBtn');
+const nr10BatchWrap = document.getElementById('nr10BatchWrap');
+const nr10BatchList = document.getElementById('nr10BatchList');
+const nr10BatchSummary = document.getElementById('nr10BatchSummary');
+const nr10CpfGroup = document.getElementById('nr10CpfGroup');
+const nr10CpfInput = document.getElementById('nr10Cpf');
+const nr10NomeLabel = document.getElementById('nr10NomeLabel');
+const nr10EmailLabel = document.getElementById('nr10EmailLabel');
+const nr10WhatsLabel = document.getElementById('nr10WhatsLabel');
+let nr10BatchMode = false;
+
+const COURSE_PRICES = { 'nr10-basico': 197, 'nr10-reciclagem': 127, 'nr10-sep': 247 };
+
+function parseBatchLines() {
+  if (!nr10BatchList) return [];
+  return nr10BatchList.value
+    .split('\n')
+    .map((ln) => ln.trim())
+    .filter(Boolean)
+    .map((ln) => {
+      const parts = ln.split(/[;,\t]+/).map((p) => p.trim());
+      return {
+        nome: parts[0] || '',
+        cpf: parts[1] || '',
+        email: parts[2] || '',
+        whatsapp: parts[3] || '',
+      };
+    });
+}
+
+function updateBatchSummary() {
+  if (!nr10BatchMode || !nr10BatchSummary || !nr10Course) return;
+  const rows = parseBatchLines();
+  const unit = COURSE_PRICES[nr10Course.value] || 197;
+  nr10BatchSummary.textContent = rows.length
+    ? `${rows.length} colaborador(es) detectado(s) · Total: ${fmtBRL(rows.length * unit)}`
+    : 'Cole os dados acima (1 por linha) para calcular o total automático.';
+}
+
+if (modeSingleBtn && modeBatchBtn && nr10BatchWrap) {
+  modeSingleBtn.addEventListener('click', () => {
+    nr10BatchMode = false;
+    modeSingleBtn.classList.add('active');
+    modeBatchBtn.classList.remove('active');
+    nr10BatchWrap.hidden = true;
+    if (nr10CpfGroup) nr10CpfGroup.hidden = false;
+    if (nr10CpfInput) nr10CpfInput.required = true;
+    if (nr10NomeLabel) nr10NomeLabel.textContent = 'Nome completo do aluno';
+    if (nr10EmailLabel) nr10EmailLabel.textContent = 'E-mail';
+    if (nr10WhatsLabel) nr10WhatsLabel.textContent = 'WhatsApp (para receber login e senha)';
+  });
+  modeBatchBtn.addEventListener('click', () => {
+    nr10BatchMode = true;
+    modeBatchBtn.classList.add('active');
+    modeSingleBtn.classList.remove('active');
+    nr10BatchWrap.hidden = false;
+    if (nr10CpfGroup) nr10CpfGroup.hidden = true;
+    if (nr10CpfInput) nr10CpfInput.required = false;
+    if (nr10NomeLabel) nr10NomeLabel.textContent = 'Nome do responsável (RH / Comprador)';
+    if (nr10EmailLabel) nr10EmailLabel.textContent = 'E-mail do responsável';
+    if (nr10WhatsLabel) nr10WhatsLabel.textContent = 'WhatsApp do responsável (resumo da turma)';
+    updateBatchSummary();
+  });
+  nr10BatchList?.addEventListener('input', updateBatchSummary);
+  nr10Course?.addEventListener('change', updateBatchSummary);
+}
 
 document.querySelectorAll('.select-course-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -578,17 +645,23 @@ if (nr10Form) {
     nr10SubmitBtn.disabled = true;
 
     try {
+      const payload = {
+        course_code: nr10Course.value,
+        empresa: document.getElementById('nr10Empresa').value.trim(),
+        nome: document.getElementById('nr10Nome').value.trim(),
+        cpf: document.getElementById('nr10Cpf').value.trim(),
+        email: document.getElementById('nr10Email').value.trim(),
+        whatsapp: document.getElementById('nr10Whats').value.trim(),
+      };
+      if (nr10BatchMode) {
+        const alunos = parseBatchLines();
+        if (!alunos.length) throw new Error('Cole pelo menos 1 colaborador na lista.');
+        payload.alunos = alunos;
+      }
       const resp = await fetch(`${NR10_API_BASE}/order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          course_code: nr10Course.value,
-          empresa: document.getElementById('nr10Empresa').value.trim(),
-          nome: document.getElementById('nr10Nome').value.trim(),
-          cpf: document.getElementById('nr10Cpf').value.trim(),
-          email: document.getElementById('nr10Email').value.trim(),
-          whatsapp: document.getElementById('nr10Whats').value.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || 'Erro ao gerar pedido.');
@@ -622,6 +695,54 @@ if (nr10Form) {
       nr10SubmitBtn.disabled = false;
     }
   });
+}
+
+// Certificate Validator (/validar-certificado)
+const certForm = document.getElementById('certValidateForm');
+const certCodeInput = document.getElementById('certCodeInput');
+const certStatus = document.getElementById('certStatus');
+const certResult = document.getElementById('certResult');
+
+async function validateCertificateCode(code) {
+  if (!certStatus || !certResult) return;
+  certResult.hidden = true;
+  certStatus.className = 'analyzer-status';
+  certStatus.innerHTML = '<span class="spinner" aria-hidden="true"></span> Consultando base oficial do Portal NR-10...';
+  certStatus.hidden = false;
+  try {
+    const r = await fetch(`${NR10_API_BASE}/certificate/${encodeURIComponent(code.trim())}`);
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || 'Certificado não encontrado.');
+    certStatus.hidden = true;
+    certResult.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <h3 style="margin:0;color:${data.expired ? '#f59e0b' : '#22c55e'};">
+          ${data.expired ? '⚠️ Certificado Vencido (Reciclagem necessária)' : '✅ Certificado Autêntico e Válido'}
+        </h3>
+        <span class="${data.expired ? 'pill-red' : 'pill-green'}">Código: ${escapeHtml(data.code)}</span>
+      </div>
+      <p style="margin:4px 0;"><strong>Aluno:</strong> ${escapeHtml(data.student_name)}</p>
+      <p style="margin:4px 0;"><strong>Curso:</strong> ${escapeHtml(data.course_name)}</p>
+      <p style="margin:4px 0;"><strong>Emitido em:</strong> ${escapeHtml(data.issued_at)} · <strong>Válido até:</strong> ${escapeHtml(data.valid_until)}</p>
+      <p style="margin:4px 0;color:var(--text-muted);font-size:0.85rem;"><strong>Emissor:</strong> ${escapeHtml(data.issuer)}</p>
+    `;
+    certResult.hidden = false;
+  } catch (err) {
+    certStatus.className = 'analyzer-status error';
+    certStatus.textContent = `❌ ${err.message || 'Certificado não encontrado.'}`;
+  }
+}
+
+if (certForm && certCodeInput) {
+  certForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    validateCertificateCode(certCodeInput.value);
+  });
+  const urlCode = new URLSearchParams(window.location.search).get('code');
+  if (urlCode) {
+    certCodeInput.value = urlCode;
+    validateCertificateCode(urlCode);
+  }
 }
 
 // Scroll reveal
