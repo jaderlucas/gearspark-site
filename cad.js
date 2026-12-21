@@ -18,6 +18,9 @@
   let calPts = [];
   let panning = false;
   let panStart = { x: 0, y: 0 };
+  let selectedUid = null;
+  let draggingUid = null;
+  let linkFirstUid = null;
 
   let circuits = [
     { id: 'C1', descricao: 'Iluminação Geral', tipo: 'iluminacao', fases: 'F+N', tensao_v: 127, possui_dr: false, circuitos_agrupados: 2 },
@@ -38,6 +41,68 @@
   const elHint = document.getElementById('cadHint');
   const elCoords = document.getElementById('cadCoords');
   const circListEl = document.getElementById('circList');
+  const elInsp = document.getElementById('cadInspector');
+  const elInspTitle = document.getElementById('inspTitle');
+  const elInspCmd = document.getElementById('inspCmd');
+  const elInspCirc = document.getElementById('inspCirc');
+  const elInspPot = document.getElementById('inspPot');
+
+  function parseCmds(str) {
+    return String(str || '').split(/[,;\s]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+  }
+
+  function nextFreeCmd() {
+    const used = new Set();
+    points.forEach((p) => parseCmds(p.comando).forEach((c) => used.add(c)));
+    const alpha = 'abcdefghijklmnopqrstuvwxyz';
+    for (let i = 0; i < alpha.length; i++) {
+      if (!used.has(alpha[i])) return alpha[i];
+    }
+    return `k${used.size + 1}`;
+  }
+
+  function findPointNear(wx, wy) {
+    let best = null;
+    let bestD = 0.55;
+    points.forEach((p) => {
+      const d = Math.hypot(p.x_m - wx, p.y_m - wy);
+      if (d < bestD) { bestD = d; best = p; }
+    });
+    return best;
+  }
+
+  function openInspector(pt) {
+    if (!pt || !elInsp) return;
+    selectedUid = pt.uid;
+    elInspTitle.textContent = `${pt.kind.toUpperCase()} (${pt.x_m.toFixed(1)}m, ${pt.y_m.toFixed(1)}m)`;
+    elInspCmd.value = pt.comando || '';
+    elInspCmd.disabled = !(pt.kind === 'luz' || pt.kind === 'interruptor');
+    elInspCirc.innerHTML = circuits.map((c) => `<option value="${c.id}">${c.id}</option>`).join('');
+    elInspCirc.value = pt.circuito_id || circuits[0]?.id || 'C1';
+    elInspCirc.disabled = pt.kind === 'quadro';
+    elInspPot.value = pt.potencia_va || 0;
+    elInspPot.disabled = pt.kind === 'quadro' || pt.kind === 'interruptor';
+    elInsp.hidden = false;
+    draw();
+  }
+
+  document.getElementById('inspCloseBtn')?.addEventListener('click', () => {
+    selectedUid = null;
+    if (elInsp) elInsp.hidden = true;
+    draw();
+  });
+  elInspCmd?.addEventListener('input', () => {
+    const pt = points.find((p) => p.uid === selectedUid);
+    if (pt) { pt.comando = elInspCmd.value; draw(); }
+  });
+  elInspCirc?.addEventListener('change', () => {
+    const pt = points.find((p) => p.uid === selectedUid);
+    if (pt) { pt.circuito_id = elInspCirc.value; draw(); }
+  });
+  elInspPot?.addEventListener('input', () => {
+    const pt = points.find((p) => p.uid === selectedUid);
+    if (pt) { pt.potencia_va = parseFloat(elInspPot.value) || 0; draw(); }
+  });
 
   function getAlturaMeters(nivel) {
     const pd = parseFloat(elPe.value) || 2.8;
@@ -126,6 +191,14 @@
       btn.classList.add('active');
       tool = btn.dataset.tool;
       calibrating = false;
+      linkFirstUid = null;
+      if (tool === 'link') {
+        elHint.textContent = 'MODO LIGAR: Clique primeiro no Interruptor e depois no Ponto de Luz (ou vice-versa).';
+      } else if (tool === 'select') {
+        elHint.textContent = 'MODO SELECIONAR: Clique em um ponto para editar comando/circuito ou arraste para mover.';
+      } else {
+        elHint.textContent = 'Clique no grid para inserir o ponto selecionado. Botão direito ou Ctrl+arrastar para mover.';
+      }
       if (tool === 'luz') {
         elAlt.value = 'teto'; elPot.value = '100'; elMolh.value = 'false';
         const cLuz = circuits.find((c) => c.tipo === 'iluminacao'); if (cLuz) elCirc.value = cLuz.id;
@@ -185,16 +258,20 @@
       });
     }
 
-    // Linhas de comando (Interruptor <-> Luz)
+    // Linhas de comando (Interruptor <-> Luz, suporta múltiplos comandos ex: "a, b")
     ctx.save();
     ctx.setLineDash([5, 4]);
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 1.4;
     points.filter((p) => p.kind === 'interruptor' && p.comando).forEach((ip) => {
       const is = toScreen(ip.x_m, ip.y_m);
-      points.filter((lp) => lp.kind === 'luz' && lp.comando === ip.comando).forEach((lp) => {
-        const ls = toScreen(lp.x_m, lp.y_m);
-        ctx.beginPath(); ctx.moveTo(is.x, is.y); ctx.lineTo(ls.x, ls.y); ctx.stroke();
+      const iCmds = parseCmds(ip.comando);
+      points.filter((lp) => lp.kind === 'luz' && lp.comando).forEach((lp) => {
+        const lCmds = parseCmds(lp.comando);
+        if (iCmds.some((c) => lCmds.includes(c))) {
+          const ls = toScreen(lp.x_m, lp.y_m);
+          ctx.beginPath(); ctx.moveTo(is.x, is.y); ctx.lineTo(ls.x, ls.y); ctx.stroke();
+        }
       });
     });
     ctx.restore();
@@ -202,6 +279,10 @@
     // Pontos
     points.forEach((p) => {
       const s = toScreen(p.x_m, p.y_m);
+      if (p.uid === selectedUid || p.uid === linkFirstUid) {
+        ctx.beginPath(); ctx.arc(s.x, s.y, 16, 0, Math.PI * 2);
+        ctx.strokeStyle = '#f97316'; ctx.lineWidth = 2; ctx.stroke();
+      }
       ctx.font = '600 11px Inter, sans-serif';
       if (p.kind === 'quadro') {
         ctx.fillStyle = '#f5b731';
@@ -270,6 +351,53 @@
       return;
     }
 
+    if (tool === 'select') {
+      const hit = findPointNear(w.x, w.y);
+      if (hit) {
+        draggingUid = hit.uid;
+        openInspector(hit);
+      }
+      return;
+    }
+
+    if (tool === 'link') {
+      const hit = findPointNear(w.x, w.y);
+      if (!hit || (hit.kind !== 'interruptor' && hit.kind !== 'luz')) {
+        elHint.textContent = 'Clique em um Interruptor ou Ponto de Luz para ligar.';
+        return;
+      }
+      if (!linkFirstUid) {
+        linkFirstUid = hit.uid;
+        elHint.textContent = `Selecionado ${hit.kind.toUpperCase()}. Agora clique no ${hit.kind === 'interruptor' ? 'Ponto de Luz' : 'Interruptor'} correspondente.`;
+        draw();
+        return;
+      }
+      const firstPt = points.find((p) => p.uid === linkFirstUid);
+      linkFirstUid = null;
+      if (!firstPt || firstPt.uid === hit.uid || firstPt.kind === hit.kind) {
+        elHint.textContent = 'Selecione um Interruptor e uma Luz diferentes.';
+        draw();
+        return;
+      }
+      const intPt = firstPt.kind === 'interruptor' ? firstPt : hit;
+      const luzPt = firstPt.kind === 'luz' ? firstPt : hit;
+      // Usa o comando da luz se já tiver, senão gera nova letra única
+      let cmd = parseCmds(luzPt.comando)[0];
+      if (!cmd) {
+        cmd = nextFreeCmd();
+        luzPt.comando = cmd;
+      }
+      const intCmds = parseCmds(intPt.comando);
+      if (!intCmds.includes(cmd)) {
+        intCmds.push(cmd);
+        intPt.comando = intCmds.join(', ');
+      }
+      elHint.textContent = `Ligado! Interruptor [${intPt.comando}] ↔ Luz [${luzPt.comando}].`;
+      openInspector(intPt);
+      draw();
+      return;
+    }
+
     if (tool === 'erase') {
       let bestIdx = -1;
       let bestD = 0.45;
@@ -277,7 +405,11 @@
         const d = Math.hypot(p.x_m - w.x, p.y_m - w.y);
         if (d < bestD) { bestD = d; bestIdx = i; }
       });
-      if (bestIdx >= 0) { points.splice(bestIdx, 1); draw(); }
+      if (bestIdx >= 0) {
+        if (points[bestIdx].uid === selectedUid && elInsp) elInsp.hidden = true;
+        points.splice(bestIdx, 1);
+        draw();
+      }
       return;
     }
 
@@ -290,7 +422,13 @@
       });
     } else {
       const nivel = tool === 'luz' ? 'teto' : (tool === 'interruptor' ? 'media' : elAlt.value);
-      points.push({
+      let cmdVal = '';
+      if (tool === 'luz') {
+        cmdVal = elCmd.value.trim() || nextFreeCmd();
+      } else if (tool === 'interruptor') {
+        cmdVal = elCmd.value.trim(); // vazio por padrão para não ligar em tudo; use Ligar Int↔Luz ou digite o comando!
+      }
+      const newPt = {
         uid: `P-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         kind: tool,
         x_m: Number(w.x.toFixed(2)),
@@ -299,10 +437,14 @@
         altura_m: Number(getAlturaMeters(nivel).toFixed(2)),
         potencia_va: tool === 'interruptor' ? 0 : (parseFloat(elPot.value) || 100),
         circuito_id: elCirc.value || 'C1',
-        comando: (tool === 'luz' || tool === 'interruptor') ? (elCmd.value.trim() || 'a') : '',
+        comando: cmdVal,
         label: elLbl.value.trim(),
         area_molhada: elMolh.value === 'true',
-      });
+      };
+      points.push(newPt);
+      if (tool === 'interruptor' && !cmdVal) {
+        elHint.textContent = 'Interruptor inserido! Use "🔗 Ligar Int↔Luz" para escolher qual lâmpada ele aciona.';
+      }
     }
     draw();
   });
@@ -311,6 +453,16 @@
     const rect = canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
+    if (draggingUid) {
+      const w = toWorld(sx, sy);
+      const pt = points.find((p) => p.uid === draggingUid);
+      if (pt) {
+        pt.x_m = Number(w.x.toFixed(2));
+        pt.y_m = Number(w.y.toFixed(2));
+        draw();
+      }
+      return;
+    }
     if (panning) {
       offsetX = e.clientX - panStart.x;
       offsetY = e.clientY - panStart.y;
@@ -322,7 +474,7 @@
       elCoords.textContent = `X: ${w.x.toFixed(2)}m · Y: ${w.y.toFixed(2)}m | Escala: ${pxPerMeter} px/m`;
     }
   });
-  window.addEventListener('mouseup', () => { panning = false; });
+  window.addEventListener('mouseup', () => { panning = false; draggingUid = null; });
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();

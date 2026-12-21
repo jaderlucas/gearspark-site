@@ -92,6 +92,8 @@
           <!-- ESQUERDA: CANVAS CAD -->
           <div class="cad-card">
             <div class="cad-toolbar" id="cadTools">
+              <button type="button" class="tool-btn" data-tool="select">👆 Selecionar</button>
+              <button type="button" class="tool-btn" data-tool="link">🔗 Ligar Int↔Luz</button>
               <button type="button" class="tool-btn active" data-tool="quadro">🔲 Quadro</button>
               <button type="button" class="tool-btn" data-tool="luz">💡 Luz</button>
               <button type="button" class="tool-btn" data-tool="interruptor">🔘 Interruptor</button>
@@ -100,6 +102,18 @@
               <button type="button" class="tool-btn" data-tool="erase">🗑️ Apagar</button>
               <button type="button" class="tool-btn" id="zoomInBtn">➕</button>
               <button type="button" class="tool-btn" id="zoomOutBtn">➖</button>
+            </div>
+
+            <div id="cadInspector" class="cad-form" hidden style="margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--bg-elev);border:1px solid rgba(245,183,49,0.4);">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <strong id="inspTitle" style="font-size:0.84rem;color:var(--accent);">Ponto Selecionado</strong>
+                <button type="button" class="btn btn-ghost btn-sm" id="inspCloseBtn">Fechar</button>
+              </div>
+              <div class="cad-mini-grid">
+                <div><label for="inspCmd">Comando(s) ex: a, b</label><input id="inspCmd" type="text" placeholder="a, b" /></div>
+                <div><label for="inspCirc">Circuito</label><select id="inspCirc"></select></div>
+                <div><label for="inspPot">Potência (VA)</label><input id="inspPot" type="number" step="10" min="0" /></div>
+              </div>
             </div>
 
             <div class="cad-canvas-wrap">
@@ -169,8 +183,8 @@
             </div>
             <div class="cad-mini-grid">
               <div>
-                <label for="ptComando">Comando (Luz/Int.)</label>
-                <input id="ptComando" type="text" maxlength="4" value="a" placeholder="a, b, c" />
+                <label for="ptComando">Comando (vazio = auto/ligar depois)</label>
+                <input id="ptComando" type="text" maxlength="12" value="" placeholder="Ex.: a ou a, b" />
               </div>
               <div>
                 <label for="ptMolhada">Área Molhada</label>
