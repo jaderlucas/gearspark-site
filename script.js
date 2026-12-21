@@ -745,6 +745,179 @@ if (certForm && certCodeInput) {
   }
 }
 
+// NBR 5410 Auditor (/auditor-nbr5410)
+const NBR_API_BASE = 'https://proj.gearspark.com.br/api/v1';
+const nbrForm = document.getElementById('nbrUploadForm');
+const nbrFile = document.getElementById('nbrFile');
+const nbrFileLabel = document.getElementById('nbrFileLabel');
+const nbrStatus = document.getElementById('nbrStatus');
+const nbrResult = document.getElementById('nbrResult');
+const nbrDemoBtn = document.getElementById('nbrDemoBtn');
+let lastNbrPayload = null;
+
+if (nbrFile && nbrFileLabel) {
+  nbrFile.addEventListener('change', () => {
+    if (nbrFile.files?.[0]) nbrFileLabel.textContent = `Planilha selecionada: ${nbrFile.files[0].name}`;
+  });
+}
+
+function renderNbrResult(audit, reqForZip) {
+  lastNbrPayload = reqForZip;
+  const rows = (audit.circuitos || [])
+    .map(
+      (c) => `
+      <tr>
+        <td><strong>${escapeHtml(c.id)}</strong></td>
+        <td>${escapeHtml(c.descricao)}</td>
+        <td>${escapeHtml(c.fase_atribuida)}</td>
+        <td>${Math.round(c.potencia_va)} VA</td>
+        <td>${c.corrente_projeto_ib_a} A</td>
+        <td>${c.secao_adotada_mm2} mm²</td>
+        <td>${c.disjuntor_adotado_a} A</td>
+        <td>${c.queda_tensao_percent}%</td>
+        <td class="${c.conforme ? 'td-green' : 'txt-red'}">${c.conforme ? 'OK' : 'REVISAR'}</td>
+      </tr>`
+    )
+    .join('');
+
+  const viols = [];
+  (audit.alertas_quadro || []).forEach((a) => viols.push(`<div class="alert-item critico"><strong>QGBT</strong><p>${escapeHtml(a)}</p></div>`));
+  (audit.circuitos || []).forEach((c) => {
+    if (!c.conforme) {
+      viols.push(`<div class="alert-item critico"><strong>${escapeHtml(c.id)} — ${escapeHtml(c.descricao)}</strong><p>${escapeHtml(c.violacoes.join(' '))}</p></div>`);
+    }
+  });
+
+  nbrResult.innerHTML = `
+    <div class="res-header">
+      <h3>${escapeHtml(audit.nome_projeto)}</h3>
+      <span class="${audit.conforme_geral ? 'pill-green' : 'pill-red'}">${audit.conforme_geral ? '100% Conforme NBR 5410' : 'Pendências encontradas'}</span>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Potência / Demanda</div><div class="kpi-value">${Math.round(audit.potencia_total_va)} VA</div><div class="kpi-sub">Demanda est.: ${audit.demanda_estimada_kva} kVA</div></div>
+      <div class="kpi-card"><div class="kpi-label">Geral / Alimentador</div><div class="kpi-value">${audit.disjuntor_geral_sugerido_a} A</div><div class="kpi-sub">Cabo ${audit.alimentador_sugerido_mm2} mm²</div></div>
+      <div class="kpi-card"><div class="kpi-label">Desequilíbrio Fases</div><div class="kpi-value">${audit.desequilibrio_max_percent}%</div><div class="kpi-sub">${(audit.balanceamento_fases || []).map((b) => `${b.fase}: ${Math.round(b.potencia_va)}VA`).join(' · ')}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Norma Aplicada</div><div class="kpi-value" style="font-size:0.95rem;">NBR 5410</div><div class="kpi-sub">${escapeHtml(audit.norm_version)}</div></div>
+    </div>
+    ${viols.length ? `<div class="alerts-stack">${viols.join('')}</div>` : ''}
+    <div class="module-box">
+      <div class="module-head"><span>Quadro de Cargas Auditado</span></div>
+      <div class="table-wrap">
+        <table class="proj-table">
+          <thead><tr><th>Circ.</th><th>Descrição</th><th>Fase</th><th>Potência</th><th>Ib</th><th>Cabo</th><th>Disj.</th><th>ΔV</th><th>Status</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="res-actions">
+      <button type="button" class="btn btn-primary btn-lg" id="nbrExportZipBtn">Baixar Pacote .ZIP (DXF Unifilar + BOM Excel + Memorial PDF) 📦</button>
+    </div>
+  `;
+  nbrResult.hidden = false;
+
+  document.getElementById('nbrExportZipBtn')?.addEventListener('click', async (ev) => {
+    const btn = ev.target;
+    btn.disabled = true;
+    btn.textContent = 'Gerando DXF + BOM + PDF...';
+    try {
+      const r = await fetch(`${NBR_API_BASE}/export-zip`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(lastNbrPayload),
+      });
+      if (!r.ok) throw new Error('Falha ao gerar pacote');
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'projeto_nbr5410_bundle.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      alert('Erro ao exportar pacote ZIP.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Baixar Pacote .ZIP (DXF Unifilar + BOM Excel + Memorial PDF) 📦';
+    }
+  });
+}
+
+if (nbrDemoBtn) {
+  nbrDemoBtn.addEventListener('click', async () => {
+    const demoReq = {
+      nome_projeto: document.getElementById('nbrProjName')?.value.trim() || 'Condomínio 4 Casas — Unidade 01',
+      tipo_fornecimento: document.getElementById('nbrSupply')?.value || 'TRIFASICO',
+      possui_dps_qgbt: true,
+      circuitos: [
+        { id: 'C1', descricao: 'Iluminação Social', tipo: 'iluminacao', potencia_va: 600, tensao_v: 127, fases: 'F+N', comprimento_m: 18, circuitos_agrupados: 2, possui_dr: false },
+        { id: 'C2', descricao: 'TUG Cozinha (sem DR)', tipo: 'tug', area_molhada: true, potencia_va: 1800, tensao_v: 127, fases: 'F+N', comprimento_m: 14, circuitos_agrupados: 3, possui_dr: false },
+        { id: 'C3', descricao: 'Chuveiro Suíte 5500W', tipo: 'tue', area_molhada: true, potencia_va: 5500, fator_potencia: 1.0, tensao_v: 220, fases: '2F', comprimento_m: 16, circuitos_agrupados: 2, possui_dr: true },
+        { id: 'C4', descricao: 'Ar Split 12000 BTU', tipo: 'tue', area_molhada: false, potencia_va: 1400, fator_potencia: 0.92, tensao_v: 220, fases: '2F', comprimento_m: 20, circuitos_agrupados: 2, possui_dr: false },
+      ],
+    };
+    nbrResult.hidden = true;
+    nbrStatus.className = 'analyzer-status';
+    nbrStatus.innerHTML = '<span class="spinner" aria-hidden="true"></span> Calculando NBR 5410...';
+    nbrStatus.hidden = false;
+    try {
+      const r = await fetch(`${NBR_API_BASE}/audit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(demoReq),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.detail || 'Erro na auditoria');
+      nbrStatus.hidden = true;
+      renderNbrResult(data, demoReq);
+    } catch (err) {
+      nbrStatus.className = 'analyzer-status error';
+      nbrStatus.textContent = `⚠️ ${err.message}`;
+    }
+  });
+}
+
+if (nbrForm) {
+  nbrForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!nbrFile?.files?.[0]) {
+      nbrStatus.className = 'analyzer-status error';
+      nbrStatus.textContent = 'Selecione uma planilha .xlsx ou clique em "Testar com Exemplo Real".';
+      nbrStatus.hidden = false;
+      return;
+    }
+    nbrResult.hidden = true;
+    nbrStatus.className = 'analyzer-status';
+    nbrStatus.innerHTML = '<span class="spinner" aria-hidden="true"></span> Auditando planilha pela NBR 5410...';
+    nbrStatus.hidden = false;
+    const fd = new FormData();
+    fd.append('file', nbrFile.files[0]);
+    try {
+      const projName = encodeURIComponent(document.getElementById('nbrProjName')?.value.trim() || 'Projeto Planilha');
+      const r = await fetch(`${NBR_API_BASE}/audit-xlsx?nome_projeto=${projName}`, { method: 'POST', body: fd });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.detail || 'Erro ao ler planilha.');
+      nbrStatus.hidden = true;
+      const reqZip = {
+        nome_projeto: data.nome_projeto,
+        tipo_fornecimento: data.tipo_fornecimento,
+        possui_dps_qgbt: true,
+        circuitos: (data.circuitos || []).map((c) => ({
+          id: c.id, descricao: c.descricao, tipo: c.tipo, ambiente: c.ambiente,
+          area_molhada: c.area_molhada, potencia_va: c.potencia_va, tensao_v: c.tensao_v,
+          fases: c.fases, secao_informada_mm2: c.secao_adotada_mm2, disjuntor_informado_a: c.disjuntor_adotado_a,
+          possui_dr: c.possui_dr,
+        })),
+      };
+      renderNbrResult(data, reqZip);
+    } catch (err) {
+      nbrStatus.className = 'analyzer-status error';
+      nbrStatus.textContent = `⚠️ ${err.message}`;
+    }
+  });
+}
+
 // Scroll reveal
 if ('IntersectionObserver' in window) {
   const obs = new IntersectionObserver((entries) => {

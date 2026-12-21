@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auditor NBR 5410 &amp; Gerador Unifilar DXF | Gearspark Engenharia</title>
+  <meta name="description" content="Auditoria automatizada de quadros de cargas pela ABNT NBR 5410, balanceamento de fases R/S/T e exportação em ZIP com diagrama unifilar DXF, BOM em Excel e Memorial em PDF." />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <div class="brand-mark"><img src="assets/logo.svg" alt="Gearspark" width="34" height="34" /></div>
+        <div><span class="brand-name">GEARSPARK</span><span class="brand-sub">Engenharia Elétrica &amp; Tecnologia</span></div>
+      </a>
+      <nav class="nav">
+        <a href="/">Início</a>
+        <a href="/#analisador">Analisar Conta</a>
+        <a href="/nr10-online">NR-10 Online</a>
+        <a href="/laudo-spda">SPDA</a>
+        <a href="/conformidade-cbm">Bombeiros</a>
+      </nav>
+      <div class="header-cta">
+        <button class="theme-btn" id="themeToggle" aria-label="Alternar tema">☀️</button>
+        <a class="btn btn-primary" href="https://proj.gearspark.com.br/api/v1/template-xlsx">Baixar Planilha Modelo 📥</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="eyebrow">📐 ABNT NBR 5410 · Motor Determinístico + Gerador DXF</div>
+        <h1>Auditor <span>NBR 5410</span> &amp; Unifilar DXF</h1>
+        <p class="hero-lead">Envie a planilha de levantamento de cargas (ou teste com nosso exemplo de condomínio) para auditar cabos, disjuntores, queda de tensão, IDR/DPS, balancear fases R/S/T e baixar o pacote completo (DXF + Excel BOM + Memorial PDF).</p>
+        <div class="hero-actions">
+          <a class="btn btn-ghost btn-lg" href="https://proj.gearspark.com.br/api/v1/template-xlsx">Baixar Planilha Modelo (.xlsx) 📥</a>
+          <button type="button" class="btn btn-primary btn-lg" id="nbrDemoBtn">Testar com Exemplo Real (Condomínio) ⚡</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="analyzer-shell">
+          <form id="nbrUploadForm">
+            <label class="dropzone" id="nbrDropzone" for="nbrFile">
+              <input id="nbrFile" type="file" accept=".xlsx" hidden />
+              <div class="dropzone-icon">📊</div>
+              <strong id="nbrFileLabel">Clique ou arraste sua planilha .xlsx de circuitos aqui</strong>
+              <span>Use o formato da Planilha Modelo (colunas: id, descricao, tipo, potencia_va, tensao_v, fases...)</span>
+            </label>
+            <div class="analyzer-fields">
+              <div class="form-group">
+                <label for="nbrProjName">Nome do Projeto</label>
+                <input id="nbrProjName" type="text" value="Projeto Elétrico — Teste NBR 5410" />
+              </div>
+              <div class="form-group">
+                <label for="nbrSupply">Fornecimento (para teste rápido)</label>
+                <select id="nbrSupply">
+                  <option value="TRIFASICO">Trifásico (127/220V)</option>
+                  <option value="BIFASICO">Bifásico (127/220V)</option>
+                  <option value="MONOFASICO">Monofásico (127V)</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" id="nbrSubmitBtn" class="btn btn-primary btn-lg" style="width:100%;">
+              Auditar Planilha pela NBR 5410 ⚡
+            </button>
+          </form>
+
+          <div id="nbrStatus" class="analyzer-status" hidden></div>
+          <div id="nbrResult" class="analyzer-result" hidden></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand"><img src="assets/logo.svg" alt="Gearspark" width="26" height="26" /><span>© <span id="year"></span> Gearspark Engenharia — CREA-MS 61711.</span></div>
+      <div class="footer-links"><a href="/">Início</a><a href="/nr10-online">NR-10 Online</a><a href="/laudo-spda">Laudo SPDA</a><a href="/conformidade-cbm">Conformidade CBM</a></div>
+    </div>
+  </footer>
+  <script src="script.js" defer></script>
+</body>
+</html>
