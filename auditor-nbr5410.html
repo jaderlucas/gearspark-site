@@ -3,13 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Auditor NBR 5410 &amp; Gerador Unifilar DXF | Gearspark Engenharia</title>
-  <meta name="description" content="Auditoria automatizada de quadros de cargas pela ABNT NBR 5410, balanceamento de fases R/S/T e exportação em ZIP com diagrama unifilar DXF, BOM em Excel e Memorial em PDF." />
+  <title>Mini-CAD Elétrico 2D &amp; Auditor NBR 5410 | Gearspark Engenharia</title>
+  <meta name="description" content="Editor CAD 2D elétrico com lançamento de QGBT, luz, interruptor/comando, TUG/TUE com alturas (30cm, 110cm, 210cm), pé-direito, escala, cálculo de cabos/disjuntores NBR 5410 e exportação DXF." />
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <style>
+    .cad-layout { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; align-items: start; }
+    .cad-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px; padding: 18px; }
+    .cad-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .tool-btn {
+      padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg-elev); color: var(--text); font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .tool-btn.active { background: var(--accent); color: #080d17; border-color: var(--accent); }
+    .cad-canvas-wrap {
+      position: relative; width: 100%; height: 470px; border-radius: 14px;
+      border: 1px solid var(--border); overflow: hidden; background: #070b14; cursor: crosshair;
+    }
+    #cadCanvas { width: 100%; height: 100%; display: block; }
+    .cad-statusbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+      margin-top: 8px; font-size: 0.78rem; color: var(--text-muted);
+    }
+    .cad-mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .cad-mini-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .cad-form label { display: block; font-size: 0.74rem; color: var(--text-muted); font-weight: 600; margin-bottom: 3px; }
+    .cad-form input, .cad-form select {
+      width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg-elev); color: var(--text); font-size: 0.84rem;
+    }
+    .circ-row {
+      display: grid; grid-template-columns: 52px 1fr 78px 82px 54px 30px; gap: 6px;
+      align-items: center; margin-bottom: 6px;
+    }
+    .circ-row input, .circ-row select { padding: 6px 7px; font-size: 0.78rem; }
+    .del-btn {
+      background: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 7px; cursor: pointer; padding: 5px 0; font-weight: 700;
+    }
+    @media (max-width: 1024px) { .cad-layout { grid-template-columns: 1fr; } }
+  </style>
 </head>
 <body>
   <header class="header">
@@ -27,56 +63,146 @@
       </nav>
       <div class="header-cta">
         <button class="theme-btn" id="themeToggle" aria-label="Alternar tema">☀️</button>
-        <a class="btn btn-primary" href="https://proj.gearspark.com.br/api/v1/template-xlsx">Baixar Planilha Modelo 📥</a>
+        <a class="btn btn-primary" href="https://proj.gearspark.com.br/api/v1/template-xlsx">Planilha Modelo 📥</a>
       </div>
     </div>
   </header>
 
   <main>
-    <section class="page-hero">
+    <section class="page-hero" style="padding:40px 0 28px;">
       <div class="container">
-        <div class="eyebrow">📐 ABNT NBR 5410 · Motor Determinístico + Gerador DXF</div>
-        <h1>Auditor <span>NBR 5410</span> &amp; Unifilar DXF</h1>
-        <p class="hero-lead">Envie a planilha de levantamento de cargas (ou teste com nosso exemplo de condomínio) para auditar cabos, disjuntores, queda de tensão, IDR/DPS, balancear fases R/S/T e baixar o pacote completo (DXF + Excel BOM + Memorial PDF).</p>
+        <div class="eyebrow">📐 Mini-CAD Elétrico 2D · NBR 5410 · CREA-MS 61711</div>
+        <h1>Lançamento de Pontos, <span>Quadro &amp; NBR 5410</span></h1>
+        <p class="hero-lead" style="margin-bottom:16px;">Lance pontos de Luz, Interruptores (com comandos), TUG, TUE e Quadro Elétrico sobre o grid ou sua planta baixa. Configure pé-direito, alturas (baixa 30cm, média 110cm, alta 210cm), circuitos monofásicos/bifásicos e exporte o DXF completo.</p>
         <div class="hero-actions">
-          <a class="btn btn-ghost btn-lg" href="https://proj.gearspark.com.br/api/v1/template-xlsx">Baixar Planilha Modelo (.xlsx) 📥</a>
-          <button type="button" class="btn btn-primary btn-lg" id="nbrDemoBtn">Testar com Exemplo Real (Condomínio) ⚡</button>
+          <button type="button" class="btn btn-primary" id="cadDemoBtn">Carregar Planta Exemplo (Casa) ⚡</button>
+          <label class="btn btn-ghost" style="cursor:pointer;">
+            Subir Planta Baixa (PNG/JPG) 🖼️
+            <input type="file" id="cadBgInput" accept="image/png,image/jpeg,image/webp" hidden />
+          </label>
+          <button type="button" class="btn btn-ghost" id="cadCalibrateBtn">Calibrar Escala (2 cliques) 📏</button>
+          <button type="button" class="btn btn-ghost" id="cadClearBtn">Limpar Pontos</button>
         </div>
       </div>
     </section>
 
-    <section class="section section-alt">
+    <section class="section section-alt" style="padding:32px 0 64px;">
       <div class="container">
-        <div class="analyzer-shell">
-          <form id="nbrUploadForm">
-            <label class="dropzone" id="nbrDropzone" for="nbrFile">
-              <input id="nbrFile" type="file" accept=".xlsx" hidden />
-              <div class="dropzone-icon">📊</div>
-              <strong id="nbrFileLabel">Clique ou arraste sua planilha .xlsx de circuitos aqui</strong>
-              <span>Use o formato da Planilha Modelo (colunas: id, descricao, tipo, potencia_va, tensao_v, fases...)</span>
-            </label>
-            <div class="analyzer-fields">
-              <div class="form-group">
-                <label for="nbrProjName">Nome do Projeto</label>
-                <input id="nbrProjName" type="text" value="Projeto Elétrico — Teste NBR 5410" />
+        <div class="cad-layout">
+          <!-- ESQUERDA: CANVAS CAD -->
+          <div class="cad-card">
+            <div class="cad-toolbar" id="cadTools">
+              <button type="button" class="tool-btn active" data-tool="quadro">🔲 Quadro</button>
+              <button type="button" class="tool-btn" data-tool="luz">💡 Luz</button>
+              <button type="button" class="tool-btn" data-tool="interruptor">🔘 Interruptor</button>
+              <button type="button" class="tool-btn" data-tool="tug">🔌 TUG</button>
+              <button type="button" class="tool-btn" data-tool="tue">⚡ TUE</button>
+              <button type="button" class="tool-btn" data-tool="erase">🗑️ Apagar</button>
+              <button type="button" class="tool-btn" id="zoomInBtn">➕</button>
+              <button type="button" class="tool-btn" id="zoomOutBtn">➖</button>
+            </div>
+
+            <div class="cad-canvas-wrap">
+              <canvas id="cadCanvas"></canvas>
+            </div>
+            <div class="cad-statusbar">
+              <span id="cadHint">Clique no grid para inserir o ponto selecionado. Botão direito ou Ctrl+arrastar para mover.</span>
+              <span id="cadCoords">X: 0.00m · Y: 0.00m | Escala: 40 px/m</span>
+            </div>
+          </div>
+
+          <!-- DIREITA: PARÂMETROS DO PONTO, OBRA E CIRCUITOS -->
+          <div class="cad-card cad-form">
+            <h3 style="margin:0 0 10px;font-size:1rem;">1. Premissas da Obra &amp; Escala</h3>
+            <div class="cad-mini-grid">
+              <div>
+                <label for="cadProjName">Projeto</label>
+                <input id="cadProjName" type="text" value="Residência Padrão" />
               </div>
-              <div class="form-group">
-                <label for="nbrSupply">Fornecimento (para teste rápido)</label>
-                <select id="nbrSupply">
+              <div>
+                <label for="cadPeDireito">Pé-direito (m)</label>
+                <input id="cadPeDireito" type="number" step="0.05" min="2.2" max="10" value="2.80" />
+              </div>
+              <div>
+                <label for="cadScale">Escala (px/m)</label>
+                <input id="cadScale" type="number" step="1" min="10" max="300" value="40" />
+              </div>
+            </div>
+            <div class="cad-mini-grid2">
+              <div>
+                <label for="cadSupply">Fornecimento do Quadro</label>
+                <select id="cadSupply">
                   <option value="TRIFASICO">Trifásico (127/220V)</option>
-                  <option value="BIFASICO">Bifásico (127/220V)</option>
+                  <option value="BIFASICO" selected>Bifásico (127/220V)</option>
                   <option value="MONOFASICO">Monofásico (127V)</option>
                 </select>
               </div>
+              <div>
+                <label for="cadDps">DPS Classe II no QGBT</label>
+                <select id="cadDps">
+                  <option value="true" selected>Sim (obrigatório)</option>
+                  <option value="false">Não informado</option>
+                </select>
+              </div>
             </div>
-            <button type="submit" id="nbrSubmitBtn" class="btn btn-primary btn-lg" style="width:100%;">
-              Auditar Planilha pela NBR 5410 ⚡
-            </button>
-          </form>
 
-          <div id="nbrStatus" class="analyzer-status" hidden></div>
-          <div id="nbrResult" class="analyzer-result" hidden></div>
+            <hr style="border:0;border-top:1px solid var(--border);margin:12px 0;" />
+            <h3 style="margin:0 0 10px;font-size:1rem;">2. Propriedades do Próximo Ponto</h3>
+            <div class="cad-mini-grid">
+              <div>
+                <label for="ptAltura">Altura (NBR/Prática)</label>
+                <select id="ptAltura">
+                  <option value="baixa">Baixa (30 cm)</option>
+                  <option value="media">Média (110 cm)</option>
+                  <option value="alta">Alta (210 cm)</option>
+                  <option value="teto">Teto (Pé-direito)</option>
+                </select>
+              </div>
+              <div>
+                <label for="ptPotencia">Potência (VA)</label>
+                <input id="ptPotencia" type="number" step="10" min="0" value="100" />
+              </div>
+              <div>
+                <label for="ptCircuito">Circuito</label>
+                <select id="ptCircuito"></select>
+              </div>
+            </div>
+            <div class="cad-mini-grid">
+              <div>
+                <label for="ptComando">Comando (Luz/Int.)</label>
+                <input id="ptComando" type="text" maxlength="4" value="a" placeholder="a, b, c" />
+              </div>
+              <div>
+                <label for="ptMolhada">Área Molhada</label>
+                <select id="ptMolhada">
+                  <option value="false">Não (Seca)</option>
+                  <option value="true">Sim (Banheiro/Coz.)</option>
+                </select>
+              </div>
+              <div>
+                <label for="ptLabel">Rótulo (opcional)</label>
+                <input id="ptLabel" type="text" placeholder="Ex.: Chuveiro" />
+              </div>
+            </div>
+
+            <hr style="border:0;border-top:1px solid var(--border);margin:12px 0;" />
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <h3 style="margin:0;font-size:1rem;">3. Circuitos do Quadro</h3>
+              <button type="button" class="btn btn-ghost btn-sm" id="addCircBtn">+ Circuito</button>
+            </div>
+            <div style="font-size:0.7rem;color:var(--text-muted);display:grid;grid-template-columns:52px 1fr 78px 82px 54px 30px;gap:6px;margin-bottom:4px;">
+              <span>ID</span><span>Descrição</span><span>Tipo</span><span>Fases</span><span>DR</span><span></span>
+            </div>
+            <div id="circList"></div>
+
+            <button type="button" class="btn btn-primary btn-lg" id="cadAuditBtn" style="width:100%;margin-top:12px;">
+              Calcular Cabos, Disjuntores &amp; NBR 5410 ⚡
+            </button>
+          </div>
         </div>
+
+        <div id="nbrStatus" class="analyzer-status" hidden></div>
+        <div id="nbrResult" class="analyzer-result" hidden></div>
       </div>
     </section>
   </main>
@@ -88,5 +214,6 @@
     </div>
   </footer>
   <script src="script.js" defer></script>
+  <script src="cad.js" defer></script>
 </body>
 </html>
