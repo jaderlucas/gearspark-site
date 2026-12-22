@@ -65,6 +65,7 @@
   const elInspTitle = document.getElementById('inspTitle');
   const elInspCmd = document.getElementById('inspCmd');
   const elInspCmdWrap = document.getElementById('inspCmdWrap');
+  const elInspCmdMultiWrap = document.getElementById('inspCmdMultiWrap');
   const elInspCmdType = document.getElementById('inspCmdType');
   const elInspCmdTypeWrap = document.getElementById('inspCmdTypeWrap');
   const elInspCirc = document.getElementById('inspCirc');
@@ -87,6 +88,41 @@
       if (!used.has(alpha[i])) return alpha[i];
     }
     return `k${used.size + 1}`;
+  }
+
+  function getExistingCommandsSummary() {
+    const map = {};
+    points.forEach((p) => {
+      if (p.kind !== 'luz' && p.kind !== 'interruptor') return;
+      parseCmds(p.comando).forEach((cmd) => {
+        if (!map[cmd]) map[cmd] = { cmd, luzes: [], ints: 0, totalVa: 0 };
+        if (p.kind === 'luz') {
+          map[cmd].luzes.push(p.label || p.circuito_id || 'Luz');
+          map[cmd].totalVa += Number(p.potencia_va || 0);
+        } else {
+          map[cmd].ints += 1;
+        }
+      });
+    });
+    return Object.values(map).sort((a, b) => a.cmd.localeCompare(b.cmd));
+  }
+
+  function formatCmdOptionLabel(item) {
+    const luzTxt = item.luzes.length ? `${item.luzes.slice(0, 2).join(', ')} (${Math.round(item.totalVa)}VA)` : 'sem luz';
+    return `[${item.cmd}] — ${luzTxt} · ${item.ints} int.`;
+  }
+
+  function syncCommandDropdowns() {
+    if (!elCmd) return;
+    const prev = elCmd.value;
+    const list = getExistingCommandsSummary();
+    const firstLabel = tool === 'luz'
+      ? `➕ Novo comando (auto: ${nextFreeCmd()})`
+      : (tool === 'interruptor' ? '— Ligar depois com 🔗' : '— Apenas para Luz/Interruptor');
+    elCmd.innerHTML = `<option value="">${firstLabel}</option>` +
+      list.map((it) => `<option value="${it.cmd}">${formatCmdOptionLabel(it)}</option>`).join('');
+    elCmd.disabled = !(tool === 'luz' || tool === 'interruptor');
+    if (list.some((it) => it.cmd === prev)) elCmd.value = prev;
   }
 
   function snapshotState() {
@@ -117,6 +153,7 @@
     linkFirstUid = null;
     lastAuditTrechos = [];
     if (elInsp) elInsp.hidden = true;
+    syncCommandDropdowns();
     draw();
   }
 
@@ -246,8 +283,39 @@
     if (elInspPotWrap) elInspPotWrap.hidden = false;
     if (elInspDiamWrap) elInspDiamWrap.hidden = true;
     if (elInspCmdTypeWrap) elInspCmdTypeWrap.hidden = pt.kind !== 'interruptor';
-    elInspCmd.value = pt.comando || '';
-    elInspCmd.disabled = !(pt.kind === 'luz' || pt.kind === 'interruptor');
+    const cmdSummary = getExistingCommandsSummary();
+    const curCmds = parseCmds(pt.comando);
+    if (elInspCmd) {
+      const baseOpt = pt.kind === 'luz'
+        ? `<option value="__NEW__">➕ Novo comando (${nextFreeCmd()})</option>`
+        : `<option value="">— Sem comando</option>`;
+      elInspCmd.innerHTML = baseOpt + cmdSummary.map((it) => `<option value="${it.cmd}">${formatCmdOptionLabel(it)}</option>`).join('');
+      elInspCmd.value = curCmds[0] || '';
+      elInspCmd.disabled = !(pt.kind === 'luz' || pt.kind === 'interruptor');
+    }
+    if (elInspCmdMultiWrap) {
+      if (pt.kind === 'interruptor' && cmdSummary.length) {
+        elInspCmdMultiWrap.hidden = false;
+        elInspCmdMultiWrap.innerHTML = cmdSummary.map((it) => {
+          const checked = curCmds.includes(it.cmd) ? 'checked' : '';
+          return `<label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;padding:2px 7px;border-radius:6px;background:var(--bg-card);border:1px solid var(--border);cursor:pointer;"><input type="checkbox" class="insp-cmd-chk" value="${it.cmd}" ${checked} /> [${it.cmd}]</label>`;
+        }).join('');
+        elInspCmdMultiWrap.querySelectorAll('.insp-cmd-chk').forEach((chk) => {
+          chk.addEventListener('change', () => {
+            pushHistory();
+            const chosen = Array.from(elInspCmdMultiWrap.querySelectorAll('.insp-cmd-chk:checked')).map((c) => c.value);
+            pt.comando = chosen.join(', ');
+            if (elInspCmd) elInspCmd.value = chosen[0] || '';
+            validateInterruptorCmdType(pt);
+            syncCommandDropdowns();
+            draw();
+          });
+        });
+      } else {
+        elInspCmdMultiWrap.hidden = true;
+        elInspCmdMultiWrap.innerHTML = '';
+      }
+    }
     if (elInspCmdType) elInspCmdType.value = pt.comando_tipo || 'simples';
     elInspCirc.innerHTML = circuits.map((c) => `<option value="${c.id}">${c.id}</option>`).join('');
     elInspCirc.value = pt.circuito_id || circuits[0]?.id || 'C1';
@@ -287,12 +355,13 @@
     if (elInsp) elInsp.hidden = true;
     draw();
   });
-  elInspCmd?.addEventListener('focus', () => { if (selectedUid) pushHistory(); });
-  elInspCmd?.addEventListener('input', () => {
+  elInspCmd?.addEventListener('change', () => {
     const pt = points.find((p) => p.uid === selectedUid);
     if (pt) {
-      pt.comando = elInspCmd.value;
-      validateInterruptorCmdType(pt);
+      pushHistory();
+      pt.comando = elInspCmd.value === '__NEW__' ? nextFreeCmd() : elInspCmd.value;
+      openInspector(pt);
+      syncCommandDropdowns();
       draw();
     }
   });
@@ -452,6 +521,7 @@
       if (elConduitDiam) elConduitDiam.hidden = tool !== 'conduit';
       if (elPtCmdType) elPtCmdType.disabled = tool !== 'interruptor';
       if (elPtCmdTypeWrap) elPtCmdTypeWrap.style.opacity = tool === 'interruptor' ? '1' : '0.55';
+      syncCommandDropdowns();
       if (tool === 'conduit') {
         elHint.textContent = 'MODO ELETRODUTO: Clique no ponto de origem (ex: QGBT ou Luz) e depois no ponto de destino.';
       } else if (tool === 'link') {
@@ -759,6 +829,7 @@
       }
       elHint.textContent = `Ligado! Interruptor [${intPt.comando}] ↔ Luz [${luzPt.comando}].`;
       openInspector(intPt);
+      syncCommandDropdowns();
       draw();
       return;
     }
@@ -777,6 +848,7 @@
         points.splice(bestIdx, 1);
         conduits = conduits.filter((c) => c.from_uid !== remUid && c.to_uid !== remUid);
         lastAuditTrechos = [];
+        syncCommandDropdowns();
         draw();
         return;
       }
@@ -827,9 +899,10 @@
       };
       points.push(newPt);
       if (tool === 'interruptor' && !cmdVal) {
-        elHint.textContent = 'Interruptor inserido! Use "🔗 Ligar Int↔Luz" para escolher qual lâmpada ele aciona.';
+        elHint.textContent = 'Interruptor inserido! Use "🔗 Ligar Int↔Luz" ou o Inspetor para escolher a lâmpada.';
       }
     }
+    syncCommandDropdowns();
     draw();
   });
 
@@ -906,6 +979,7 @@
     selectedUid = null;
     selectedConduitIdx = -1;
     if (elInsp) elInsp.hidden = true;
+    syncCommandDropdowns();
     draw();
   });
 
@@ -934,6 +1008,7 @@
       { from_uid: 'L2', to_uid: 'T2', diametro_mm: 20 },
       { from_uid: 'Q1', to_uid: 'E1', diametro_mm: 20 },
     ];
+    syncCommandDropdowns();
     draw();
   }
   document.getElementById('cadDemoBtn')?.addEventListener('click', () => {

@@ -121,7 +121,11 @@
                 <button type="button" class="btn btn-ghost btn-sm" id="inspCloseBtn">Fechar</button>
               </div>
               <div class="cad-mini-grid">
-                <div id="inspCmdWrap"><label for="inspCmd">Comando(s) ex: a, b</label><input id="inspCmd" type="text" placeholder="a, b" /></div>
+                <div id="inspCmdWrap">
+                  <label for="inspCmd">Comando</label>
+                  <select id="inspCmd"></select>
+                  <div id="inspCmdMultiWrap" hidden style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div>
+                </div>
                 <div id="inspCmdTypeWrap" hidden>
                   <label for="inspCmdType">Tipo de Comando</label>
                   <select id="inspCmdType">
@@ -211,8 +215,10 @@
             </div>
             <div class="cad-mini-grid2">
               <div>
-                <label for="ptComando">Comando (vazio = auto/ligar depois)</label>
-                <input id="ptComando" type="text" maxlength="12" value="" placeholder="Ex.: a ou a, b" />
+                <label for="ptComando">Comando Existente / Novo</label>
+                <select id="ptComando">
+                  <option value="">➕ Novo comando automático</option>
+                </select>
               </div>
               <div id="ptCmdTypeWrap" style="opacity:0.55;">
                 <label for="ptCmdType">Tipo de Comando (Interruptor)</label>
