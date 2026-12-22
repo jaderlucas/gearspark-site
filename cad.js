@@ -29,6 +29,8 @@
     { id: 'C4', descricao: 'Chuveiro 5500W', tipo: 'tue', fases: '2F', tensao_v: 220, possui_dr: true, circuitos_agrupados: 2 },
   ];
   let points = [];
+  let conduits = [];
+  let conduitFirstUid = null;
 
   const elPe = document.getElementById('cadPeDireito');
   const elScale = document.getElementById('cadScale');
@@ -192,7 +194,10 @@
       tool = btn.dataset.tool;
       calibrating = false;
       linkFirstUid = null;
-      if (tool === 'link') {
+      conduitFirstUid = null;
+      if (tool === 'conduit') {
+        elHint.textContent = 'MODO ELETRODUTO: Clique no ponto de origem (ex: QGBT ou Luz) e depois no ponto de destino.';
+      } else if (tool === 'link') {
         elHint.textContent = 'MODO LIGAR: Clique primeiro no Interruptor e depois no Ponto de Luz (ou vice-versa).';
       } else if (tool === 'select') {
         elHint.textContent = 'MODO SELECIONAR: Clique em um ponto para editar comando/circuito ou arraste para mover.';
@@ -243,20 +248,18 @@
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
     }
 
-    const qPt = points.find((p) => p.kind === 'quadro');
-
-    // Eletrodutos até o Quadro
-    if (qPt) {
-      const qs = toScreen(qPt.x_m, qPt.y_m);
-      points.forEach((p) => {
-        if (p.kind === 'quadro' || p.kind === 'interruptor') return;
-        const ps = toScreen(p.x_m, p.y_m);
-        const cIdx = Math.max(0, circuits.findIndex((c) => c.id === p.circuito_id));
-        ctx.strokeStyle = CIRC_COLORS[cIdx % CIRC_COLORS.length];
-        ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(qs.x, qs.y); ctx.lineTo(ps.x, ps.y); ctx.stroke();
-      });
-    }
+    // Eletrodutos lançados manualmente pelo projetista (ponto-a-ponto)
+    const ptsMap = Object.fromEntries(points.map((p) => [p.uid, p]));
+    conduits.forEach((e) => {
+      const pa = ptsMap[e.from_uid];
+      const pb = ptsMap[e.to_uid];
+      if (!pa || !pb) return;
+      const sa = toScreen(pa.x_m, pa.y_m);
+      const sb = toScreen(pb.x_m, pb.y_m);
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(sa.x, sa.y); ctx.lineTo(sb.x, sb.y); ctx.stroke();
+    });
 
     // Linhas de comando (Interruptor <-> Luz, suporta múltiplos comandos ex: "a, b")
     ctx.save();
@@ -279,7 +282,7 @@
     // Pontos
     points.forEach((p) => {
       const s = toScreen(p.x_m, p.y_m);
-      if (p.uid === selectedUid || p.uid === linkFirstUid) {
+      if (p.uid === selectedUid || p.uid === linkFirstUid || p.uid === conduitFirstUid) {
         ctx.beginPath(); ctx.arc(s.x, s.y, 16, 0, Math.PI * 2);
         ctx.strokeStyle = '#f97316'; ctx.lineWidth = 2; ctx.stroke();
       }
@@ -360,6 +363,28 @@
       return;
     }
 
+    if (tool === 'conduit') {
+      const hit = findPointNear(w.x, w.y);
+      if (!hit) {
+        elHint.textContent = 'Clique em um ponto existente (QGBT, Luz, Tomada ou Interruptor) para lançar o eletroduto.';
+        return;
+      }
+      if (!conduitFirstUid) {
+        conduitFirstUid = hit.uid;
+        elHint.textContent = `Origem selecionada (${hit.kind.toUpperCase()}). Agora clique no ponto de destino.`;
+        draw();
+        return;
+      }
+      if (conduitFirstUid !== hit.uid) {
+        const exists = conduits.some((c) => (c.from_uid === conduitFirstUid && c.to_uid === hit.uid) || (c.from_uid === hit.uid && c.to_uid === conduitFirstUid));
+        if (!exists) conduits.push({ from_uid: conduitFirstUid, to_uid: hit.uid });
+      }
+      conduitFirstUid = null;
+      elHint.textContent = 'Eletroduto lançado! Clique no próximo ponto de origem para continuar.';
+      draw();
+      return;
+    }
+
     if (tool === 'link') {
       const hit = findPointNear(w.x, w.y);
       if (!hit || (hit.kind !== 'interruptor' && hit.kind !== 'luz')) {
@@ -406,10 +431,23 @@
         if (d < bestD) { bestD = d; bestIdx = i; }
       });
       if (bestIdx >= 0) {
-        if (points[bestIdx].uid === selectedUid && elInsp) elInsp.hidden = true;
+        const remUid = points[bestIdx].uid;
+        if (remUid === selectedUid && elInsp) elInsp.hidden = true;
         points.splice(bestIdx, 1);
+        conduits = conduits.filter((c) => c.from_uid !== remUid && c.to_uid !== remUid);
         draw();
+        return;
       }
+      const ptsMap = Object.fromEntries(points.map((p) => [p.uid, p]));
+      const cIdx = conduits.findIndex((c) => {
+        const a = ptsMap[c.from_uid], b = ptsMap[c.to_uid];
+        if (!a || !b) return false;
+        const abx = b.x_m - a.x_m, aby = b.y_m - a.y_m;
+        const len2 = abx * abx + aby * aby || 1;
+        const t = Math.max(0, Math.min(1, ((w.x - a.x_m) * abx + (w.y - a.y_m) * aby) / len2));
+        return Math.hypot(w.x - (a.x_m + t * abx), w.y - (a.y_m + t * aby)) < 0.3;
+      });
+      if (cIdx >= 0) { conduits.splice(cIdx, 1); draw(); }
       return;
     }
 
@@ -502,7 +540,7 @@
     img.src = URL.createObjectURL(file);
   });
 
-  document.getElementById('cadClearBtn')?.addEventListener('click', () => { points = []; draw(); });
+  document.getElementById('cadClearBtn')?.addEventListener('click', () => { points = []; conduits = []; draw(); });
 
   function loadDemo() {
     const pd = parseFloat(elPe.value) || 2.80;
@@ -515,6 +553,15 @@
       { uid: 'T1', kind: 'tug', x_m: 4.0, y_m: 4.2, altura_nivel: 'baixa', altura_m: 0.30, potencia_va: 600, circuito_id: 'C2', comando: '', label: 'TUG Sala', area_molhada: false },
       { uid: 'T2', kind: 'tug', x_m: 8.2, y_m: 1.2, altura_nivel: 'media', altura_m: 1.10, potencia_va: 1200, circuito_id: 'C3', comando: '', label: 'TUG Bancada', area_molhada: true },
       { uid: 'E1', kind: 'tue', x_m: 9.8, y_m: 4.0, altura_nivel: 'alta', altura_m: 2.10, potencia_va: 5500, circuito_id: 'C4', comando: '', label: 'Chuveiro', area_molhada: true },
+    ];
+    conduits = [
+      { from_uid: 'Q1', to_uid: 'L1' },
+      { from_uid: 'L1', to_uid: 'L2' },
+      { from_uid: 'L1', to_uid: 'I1' },
+      { from_uid: 'L2', to_uid: 'I2' },
+      { from_uid: 'Q1', to_uid: 'T1' },
+      { from_uid: 'L2', to_uid: 'T2' },
+      { from_uid: 'Q1', to_uid: 'E1' },
     ];
     draw();
   }
@@ -548,6 +595,7 @@
         circuitos_agrupados: c.circuitos_agrupados || 2,
       })),
       pontos: points,
+      eletrodutos: conduits,
     };
 
     try {
