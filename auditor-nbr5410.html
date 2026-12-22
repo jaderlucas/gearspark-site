@@ -101,8 +101,18 @@
               <button type="button" class="tool-btn" data-tool="tug">🔌 TUG</button>
               <button type="button" class="tool-btn" data-tool="tue">⚡ TUE</button>
               <button type="button" class="tool-btn" data-tool="erase">🗑️ Apagar</button>
+              <span style="opacity:.35">|</span>
+              <button type="button" class="tool-btn" id="orthoBtn" title="Travar eixo X/Y (F8)">⊥ F8</button>
+              <button type="button" class="tool-btn active" id="snapBtn" title="Ímã no grid 0.5m e pontos">🧲 Snap</button>
+              <button type="button" class="tool-btn" id="undoBtn" title="Desfazer (Ctrl+Z)" disabled>↶</button>
+              <button type="button" class="tool-btn" id="redoBtn" title="Refazer (Ctrl+Y)" disabled>↷</button>
               <button type="button" class="tool-btn" id="zoomInBtn">➕</button>
               <button type="button" class="tool-btn" id="zoomOutBtn">➖</button>
+              <select id="conduitDiamSelect" class="tool-btn" hidden title="Diâmetro do eletroduto">
+                <option value="20">Ø 20mm</option>
+                <option value="25">Ø 25mm</option>
+                <option value="32">Ø 32mm</option>
+              </select>
             </div>
 
             <div id="cadInspector" class="cad-form" hidden style="margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--bg-elev);border:1px solid rgba(245,183,49,0.4);">
@@ -111,10 +121,27 @@
                 <button type="button" class="btn btn-ghost btn-sm" id="inspCloseBtn">Fechar</button>
               </div>
               <div class="cad-mini-grid">
-                <div><label for="inspCmd">Comando(s) ex: a, b</label><input id="inspCmd" type="text" placeholder="a, b" /></div>
-                <div><label for="inspCirc">Circuito</label><select id="inspCirc"></select></div>
-                <div><label for="inspPot">Potência (VA)</label><input id="inspPot" type="number" step="10" min="0" /></div>
+                <div id="inspCmdWrap"><label for="inspCmd">Comando(s) ex: a, b</label><input id="inspCmd" type="text" placeholder="a, b" /></div>
+                <div id="inspCmdTypeWrap" hidden>
+                  <label for="inspCmdType">Tipo de Comando</label>
+                  <select id="inspCmdType">
+                    <option value="simples">Simples</option>
+                    <option value="3way">3-Way</option>
+                    <option value="4way">4-Way</option>
+                  </select>
+                </div>
+                <div id="inspCircWrap"><label for="inspCirc">Circuito</label><select id="inspCirc"></select></div>
+                <div id="inspPotWrap"><label for="inspPot">Potência (VA)</label><input id="inspPot" type="number" step="10" min="0" /></div>
+                <div id="inspDiamWrap" hidden>
+                  <label for="inspDiam">Diâmetro do Eletroduto</label>
+                  <select id="inspDiam">
+                    <option value="20">Ø 20mm</option>
+                    <option value="25">Ø 25mm</option>
+                    <option value="32">Ø 32mm</option>
+                  </select>
+                </div>
               </div>
+              <div id="inspWarn" hidden style="margin-top:4px;font-size:0.76rem;color:#f59e0b;font-weight:600;"></div>
             </div>
 
             <div class="cad-canvas-wrap">
@@ -182,11 +209,21 @@
                 <select id="ptCircuito"></select>
               </div>
             </div>
-            <div class="cad-mini-grid">
+            <div class="cad-mini-grid2">
               <div>
                 <label for="ptComando">Comando (vazio = auto/ligar depois)</label>
                 <input id="ptComando" type="text" maxlength="12" value="" placeholder="Ex.: a ou a, b" />
               </div>
+              <div id="ptCmdTypeWrap" style="opacity:0.55;">
+                <label for="ptCmdType">Tipo de Comando (Interruptor)</label>
+                <select id="ptCmdType" disabled>
+                  <option value="simples">Simples</option>
+                  <option value="3way">3-Way</option>
+                  <option value="4way">4-Way</option>
+                </select>
+              </div>
+            </div>
+            <div class="cad-mini-grid2">
               <div>
                 <label for="ptMolhada">Área Molhada</label>
                 <select id="ptMolhada">

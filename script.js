@@ -788,6 +788,59 @@ function renderNbrResult(audit, reqForZip) {
     }
   });
 
+  const trechos = audit.trechos || [];
+  const trechosRows = trechos
+    .map((t) => {
+      const label = escapeHtml(t.trecho || t.nome || `${t.from_label || t.from_uid || ''} → ${t.to_label || t.to_uid || ''}`);
+      const diam = escapeHtml(String(t.diametro_mm ?? 20));
+      const fiacaoRaw = typeof t.fiacao === 'string' && t.fiacao
+        ? t.fiacao
+        : (typeof t.fios_resumo === 'string' && t.fios_resumo
+          ? t.fios_resumo
+          : (Array.isArray(t.fios) ? t.fios.join(', ') : '—'));
+      const fiacao = escapeHtml(fiacaoRaw);
+      const fca = escapeHtml(t.fca !== undefined && t.fca !== null ? String(t.fca) : '—');
+      const occ = Number(t.ocupacao_percent ?? 0);
+      const status = String(t.status || 'ok');
+      let badgeHtml = `<span class="pill-green">${occ}%</span>`;
+      if (status === 'atencao') {
+        badgeHtml = `<span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:0.75rem;font-weight:700;background:rgba(245,158,11,0.18);color:#f59e0b;border:1px solid rgba(245,158,11,0.35);">${occ}%</span>`;
+      } else if (status === 'bloqueado') {
+        badgeHtml = `<span class="pill-red">${occ}% ⚠</span>`;
+      }
+      const upgradeBtn = status === 'bloqueado'
+        ? `<button type="button" class="btn btn-ghost btn-sm upgrade-conduit-btn" data-from="${escapeHtml(t.from_uid || '')}" data-to="${escapeHtml(t.to_uid || '')}" title="Aumentar diâmetro do eletroduto e reauditar">↑ Ø</button>`
+        : '—';
+      return `
+        <tr>
+          <td><strong>${label}</strong></td>
+          <td>Ø ${diam} mm</td>
+          <td>${fiacao}</td>
+          <td>${fca}</td>
+          <td>${badgeHtml}</td>
+          <td>${upgradeBtn}</td>
+        </tr>`;
+    })
+    .join('');
+
+  const trechosHtml = trechos.length
+    ? `
+    <div class="module-box" style="margin-top:14px;">
+      <div class="module-head"><span>Trechos de Eletroduto, Fiação &amp; Ocupação (NBR 5410)</span></div>
+      <div class="table-wrap">
+        <table class="proj-table">
+          <thead><tr><th>Trecho</th><th>Ø (mm)</th><th>Fiação (F/N/T/R)</th><th>FCA</th><th>Ocupação (%)</th><th>Ação</th></tr></thead>
+          <tbody>${trechosRows}</tbody>
+        </table>
+      </div>
+    </div>`
+    : '';
+
+  const bloqueadoOcupacao = Boolean(audit.bloqueado_ocupacao);
+  const bloqueioHtml = bloqueadoOcupacao
+    ? `<div class="alert-item critico" style="margin-top:12px;"><strong>Exportação bloqueada — Ocupação de eletroduto acima do limite NBR 5410</strong><p>Corrija o diâmetro (clique em <b>↑ Ø</b> na tabela de trechos acima) antes de exportar o pacote ZIP.</p></div>`
+    : '';
+
   nbrResult.innerHTML = `
     <div class="res-header">
       <h3>${escapeHtml(audit.nome_projeto)}</h3>
@@ -796,7 +849,7 @@ function renderNbrResult(audit, reqForZip) {
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-label">Potência / Demanda</div><div class="kpi-value">${Math.round(audit.potencia_total_va)} VA</div><div class="kpi-sub">Demanda est.: ${audit.demanda_estimada_kva} kVA</div></div>
       <div class="kpi-card"><div class="kpi-label">Geral / Alimentador</div><div class="kpi-value">${audit.disjuntor_geral_sugerido_a} A</div><div class="kpi-sub">Cabo ${audit.alimentador_sugerido_mm2} mm²</div></div>
-      <div class="kpi-card"><div class="kpi-label">Desequilíbrio Fases</div><div class="kpi-value">${audit.desequilibrio_max_percent}%</div><div class="kpi-sub">${(audit.balanceamento_fases || []).map((b) => `${b.fase}: ${Math.round(b.potencia_va)}VA`).join(' · ')}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Desequilíbrio Fases</div><div class="kpi-value">${audit.desequilibrio_max_percent}%</div><div class="kpi-sub">${(audit.balanceamento_fases || []).map((b) => `${escapeHtml(b.fase)}: ${Math.round(b.potencia_va)}VA`).join(' · ')}</div></div>
       <div class="kpi-card"><div class="kpi-label">Norma Aplicada</div><div class="kpi-value" style="font-size:0.95rem;">NBR 5410</div><div class="kpi-sub">${escapeHtml(audit.norm_version)}</div></div>
     </div>
     ${viols.length ? `<div class="alerts-stack">${viols.join('')}</div>` : ''}
@@ -809,11 +862,21 @@ function renderNbrResult(audit, reqForZip) {
         </table>
       </div>
     </div>
+    ${trechosHtml}
+    ${bloqueioHtml}
     <div class="res-actions">
-      <button type="button" class="btn btn-primary btn-lg" id="nbrExportZipBtn">Baixar Pacote .ZIP (DXF Unifilar + BOM Excel + Memorial PDF) 📦</button>
+      <button type="button" class="btn btn-primary btn-lg" id="nbrExportZipBtn" ${bloqueadoOcupacao ? 'disabled title="Corrija o diâmetro dos trechos bloqueados antes de exportar"' : ''}>Baixar Pacote .ZIP (DXF Unifilar + BOM Excel + Memorial PDF) 📦</button>
     </div>
   `;
   nbrResult.hidden = false;
+
+  nbrResult.querySelectorAll('.upgrade-conduit-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (typeof window.upgradeConduitAndReaudit === 'function') {
+        window.upgradeConduitAndReaudit(btn.dataset.from, btn.dataset.to);
+      }
+    });
+  });
 
   document.getElementById('nbrExportZipBtn')?.addEventListener('click', async (ev) => {
     const btn = ev.target;
